@@ -3,7 +3,7 @@
 
 ## Purpose
 
-Claude frequently generates outdated Swift patterns from its training data. This skill corrects the most common ones — patterns that compile fine but use legacy APIs when modern equivalents are clearer, more efficient, or more correct.
+Claude frequently generates outdated Swift patterns from its training data. This skill corrects common ones — patterns that compile fine but use legacy APIs when modern equivalents are clearer, more efficient, or more correct.
 
 **Philosophy**: "Don't repeat what LLMs already know — focus on edge cases, surprises, soft deprecations." (Paul Hudson)
 

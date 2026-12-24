@@ -143,11 +143,11 @@ Using the Energy Profile Map from Phase 1 and your domain knowledge, check for *
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Are timers running when the feature they support is inactive? (e.g., refresh timer when the relevant screen isn't visible) | Timers not tied to feature lifecycle | A sync timer running while the user is on a different tab wastes 100% of that energy |
+| Are timers running when the feature they support is inactive? (e.g., refresh timer when the relevant screen isn't visible) | Timers not tied to feature lifecycle | A sync timer running while the user is on a different tab spends energy on data nobody is looking at |
 | Is location tracking active when the user isn't on a map or location-dependent screen? | Location not tied to feature visibility | Location hardware keeps drawing power even when no UI consumes the location data |
 | Are background modes registered for features the app actually uses? | Unused background entitlements | System grants background execution time, app wastes it doing nothing |
 | Do network requests batch when possible, or does each action trigger a separate request? | Unbatched network activity | After each request the radio stays powered for a while in anticipation of more work, so scattered requests cost more than one batch |
-| Are animations or display links stopped when the view is not visible (background, covered, scrolled off)? | Animations running offscreen | GPU work for invisible content wastes 100% of its energy |
+| Are animations or display links stopped when the view is not visible (background, covered, scrolled off)? | Animations running offscreen | GPU work for content nobody can see is wasted energy |
 | Does the app deactivate its audio session when not actually playing audio? | Always-active audio session | An audio engine left running while idle keeps the audio hardware powered |
 | Are there power-intensive operations (image processing, ML inference) that could be deferred to charging? | Missing deferral for heavy work | Heavy CPU work while on battery drains noticeably; deferring to charging costs nothing |
 | Is there a consistent pattern for starting AND stopping power-intensive features? | Asymmetric start/stop | startUpdatingLocation without stopUpdatingLocation = location runs forever |
@@ -301,4 +301,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom-audit` 
 
 ## Scope
 
-Automatically scans codebase for the 8 most common energy anti-patterns - timer abuse, polling instead of push, continuous location, animation leaks, background mode misuse, network inefficiency, GPU waste, and disk I/O patterns.
+Automatically scans codebase for 8 energy anti-patterns - timer abuse, polling instead of push, continuous location, animation leaks, background mode misuse, network inefficiency, GPU waste, and disk I/O patterns.

@@ -68,7 +68,7 @@ request.requiredShippingContactFields = [.name, .postalAddress]
 request.requiredBillingContactFields = [.postalAddress]
 ```
 
-**`PKPaymentSummaryItem.amount` is `NSDecimalNumber`, not `Double`.** Use `NSDecimalNumber(string:)` from a string, or `NSDecimalNumber(decimal:)` from a Swift `Decimal`. A `Double` variable won't compile (`cannot convert value of type 'Double' to expected argument type 'NSDecimalNumber'`), but a bare literal such as `amount: 89.99` does — through `NSNumber`'s float-literal conformance, which goes via binary floating point. Wrong amount precision is the single most common Apple Pay integration bug — currency math from `Double` is the root cause.
+**`PKPaymentSummaryItem.amount` is `NSDecimalNumber`, not `Double`.** Use `NSDecimalNumber(string:)` from a string, or `NSDecimalNumber(decimal:)` from a Swift `Decimal`. A `Double` variable won't compile (`cannot convert value of type 'Double' to expected argument type 'NSDecimalNumber'`), but a bare literal such as `amount: 89.99` does — through `NSNumber`'s float-literal conformance, which goes via binary floating point. Currency math in `Double` is how an amount ends up with the wrong precision.
 
 Privacy discipline: only request fields you actually need to fulfil the order.
 
@@ -262,7 +262,7 @@ Apple async-pulls the signed order package from your server. The customer sees t
 
 ## Apple Pay Mark vs Apple Pay Button — A Named Anti-Pattern
 
-This is the most common HIG violation in shipped apps. They are **different things**:
+Using the mark as a button violates the HIG. They are **different things**:
 
 | Element | Purpose | Tappable? | API-provided? |
 |---------|---------|-----------|----------------|

@@ -89,7 +89,7 @@ digraph vision {
 | "I'll handle text recognition without the skill" | VNRecognizeTextRequest has fast/accurate modes and language-specific settings. vision-framework.md has the patterns. |
 | "Subject segmentation is straightforward" | Instance masks have HDR compositing and hand-exclusion patterns. vision-framework.md covers complex scenarios. |
 | "Visual Intelligence is just the camera API" | Visual Intelligence is a system-level feature requiring IntentValueQuery and SemanticContentDescriptor. vision-ref.md has the integration section. |
-| "I'll just process on the main thread" | Vision blocks UI on older devices. Users on iPhone 12 will experience frozen app. 15 min to add background queue. |
+| "I'll just process on the main thread" | A `VN` request handler blocks the thread it runs on, so the UI freezes until the request finishes, and longer on older devices. Run it off the main thread. |
 
 ## Example Invocations
 

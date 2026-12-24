@@ -11,8 +11,6 @@ Authoritative design rules for CarPlay apps. Covers app category selection, Appl
 
 **Driver distraction is the framing principle.** "CarPlay is designed for drivers to use while they're driving" (CarPlay HIG). Every rule in this document exists to keep eyes on the road.
 
-**Time cost**: 5-15 minutes for category selection + guideline review. 30-60 minutes if you need to redo a design that breaks its category's rules.
-
 ## When to Use This Skill
 
 - Choosing which CarPlay app category applies to your app

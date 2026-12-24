@@ -70,7 +70,7 @@ In `*.entitlements` for each target:
 </array>
 ```
 
-Missing this on any iOS target produces `nil` from the container URL lookup. (On macOS the lookup returns a URL even for an invalid group.) Code that then falls back to the target's own sandbox opens a different (empty) database file. This is the most common cause of "widget shows different data."
+Missing this on any iOS target produces `nil` from the container URL lookup. (On macOS the lookup returns a URL even for an invalid group.) Code that then falls back to the target's own sandbox opens a different (empty) database file. Check this first when a widget shows different data.
 
 #### Container URL resolution
 

@@ -153,7 +153,7 @@ Adopting `@Observable` first also makes later SwiftUI adoption seamless — the 
 
 ## SwiftUI to AppKit (NSViewRepresentable)
 
-Use when SwiftUI needs to host an AppKit view. This is the most common bridging direction.
+Use when SwiftUI needs to host an AppKit view.
 
 ### Lifecycle
 

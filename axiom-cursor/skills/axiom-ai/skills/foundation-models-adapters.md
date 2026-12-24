@@ -61,10 +61,10 @@ If any rung cannot be described as "tried and failed because X," that rung is no
 
 | Item | Cost |
 |------|------|
-| Initial adapter (toolkit 26.0.0) | 1-2 weeks engineering |
+| Initial adapter (toolkit 26.0.0) | dataset, training and the four-axis eval |
 | Re-run four-axis eval suite per retrain on new data | per retrain |
 | Dataset extension for new behaviors | as needed |
-| Background Assets delivery integration | 4-6 hours, one-time |
+| Background Assets delivery integration | one-time |
 | Base-model fallback or feature-refusal path for every device the adapter doesn't load on, including all of 27+ | required — no toolkit exists to retrain for 27 |
 
 If neither path is funded, the feature errors for each user who moves to 27. Plan around rungs 1-4 instead.
@@ -172,7 +172,7 @@ Apple ships no default eval suite for custom adapters. A complete eval covers fo
 | Axis | Method | Required because |
 |------|--------|-------------------|
 | Quantitative | Task-appropriate metric (accuracy, F1, ROUGE, BLEU); defined before training | Without a pre-committed metric, post-hoc rationalization replaces measurement |
-| Human grading | Stratified sample, blind pairs (base vs adapter), ~100 pair minimum | Catches subtle quality regressions model graders miss |
+| Human grading | Stratified sample, blind pairs (base vs adapter), ~100 pair minimum (a rule of thumb) | Catches subtle quality regressions model graders miss |
 | Larger-model grading | Server LLM grades full eval set | Scales human grading insight across thousands of comparisons |
 | Safety | Internal red-team prompt set re-run against the trained adapter | Task-specific training can erode base-model guardrails on adjacent topics |
 
@@ -326,11 +326,11 @@ Concrete diagnostic prompts to send back:
 3. Is the model getting actual restaurant data via a `getRestaurantDetails` tool, or hallucinating from prompt context alone?
 4. Has `SystemLanguageModel(useCase: .contentTagging)` been tried for entity-level extraction?
 
-Most "summaries feel generic" cases resolve at rung 1, 2, or 3. Adapter training without those documented failures spends 2-3 weeks on a problem fixable in a day.
+"Summaries feel generic" can come from the prompt, the output schema or missing tool context, which rungs 1-3 address. Training without those documented failures means building a dataset, an eval suite and a delivery path for a problem a prompt change may fix.
 
 **Pushback template** (to deliver to the requester):
 
-> Apple's explicit guidance is to exhaust prompt engineering, `@Generable`, and tool calling before adapter training. Working the four-rung ladder against the actual quality complaints takes half a day to a day. If the gap survives, we'll have a documented case for adapter work and the eval data to know what "better" looks like. Otherwise we save 2-3 weeks of initial training on an adapter that stops loading as users move to 27.
+> Apple's explicit guidance is to exhaust prompt engineering, `@Generable`, and tool calling before adapter training. Let's work the four-rung ladder against the actual quality complaints first. If the gap survives, we'll have a documented case for adapter work and the eval data to know what "better" looks like. Otherwise we avoid training an adapter that stops loading as users move to 27.
 
 ---
 
@@ -370,7 +370,7 @@ Without per-locale eval, none of these are measurable until App Store reviews su
 
 **Pushback template**:
 
-> Apple's adapter design assumes per-locale eval. English-only eval ships a quality regression we can't measure. We can scope to the top-N languages the install base actually uses, but English-only against a multi-locale app is not defensible. Adding French/Spanish/Japanese eval sets is 2-3 days; reactive triage on non-English complaints is weeks.
+> Apple's adapter design assumes per-locale eval. English-only eval ships a quality regression we can't measure. We can scope to the top-N languages the install base actually uses, but English-only against a multi-locale app is not defensible. With French/Spanish/Japanese eval sets we see a regression before we ship it; without them, those users find it for us.
 
 ---
 

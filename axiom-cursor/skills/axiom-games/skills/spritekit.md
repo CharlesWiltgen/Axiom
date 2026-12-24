@@ -489,7 +489,7 @@ class Player: SKSpriteNode {
 ### Coordinate Space Conversion
 
 ```swift
-// Touch location in SCENE coordinates (most common)
+// Touch location in SCENE coordinates
 override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
     guard let touch = touches.first else { return }
     let locationInScene = touch.location(in: self)

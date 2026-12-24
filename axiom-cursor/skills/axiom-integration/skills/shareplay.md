@@ -9,7 +9,7 @@ Your app advertises a `GroupActivity`. It never constructs a `GroupSession`. Ses
 
 There is **no host**. Every participant is equal — the framework has no owner, no authority, and no turn-taking concept. Anything resembling a host is something you built, and you probably shouldn't have.
 
-Three transports, and picking the wrong one is the most expensive mistake in this skill:
+Three transports. Match each kind of data to the right one:
 
 | Data | Transport |
 |------|-----------|

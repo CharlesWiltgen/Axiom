@@ -329,17 +329,17 @@ Energy spike during specific action?
 
 Use this when you need fast answers:
 
-### 30-Second Check
+### Before You Measure
 - [ ] Profiling over USB cable? Drain rate reads ~0 or unavailable — switch to wireless debugging, unplugged
 - [ ] Debug build? (Less optimized than release)
 - [ ] Low Power Mode on? (May affect measurements)
 
-### 5-Minute Check (Power Profiler)
+### Power Profiler Check
 - [ ] Which subsystem is dominant? (CPU/GPU/Network/Display)
 - [ ] Sustained or spiky?
 - [ ] Foreground or background?
 
-### 15-Minute Investigation
+### Follow-Up Investigation
 - [ ] If CPU: Run Time Profiler to identify function
 - [ ] If Network: Check request frequency and size
 - [ ] If GPU: Check animation frame rates

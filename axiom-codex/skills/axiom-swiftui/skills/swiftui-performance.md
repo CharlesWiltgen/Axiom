@@ -227,7 +227,7 @@ Xcode 27.3 removed the older View Body and View Properties instruments; use Swif
 
 #### Lane 2: Long View Body Updates
 - Highlights when `body` property takes too long
-- **Most common performance issue** — start here
+- **A common cause of SwiftUI performance problems** — start here
 - Flags only updates over 500 µs. A body that runs thousands of times at a few microseconds each never appears in the Long View Body Updates summary, yet its count × average duration can still cost the main thread more than one red bar. Check the full View Body Updates summary for counts too
 
 #### Lane 3: Long Representable Updates
@@ -894,47 +894,37 @@ If you hear ANY of these under deadline pressure, **STOP and use SwiftUI Instrum
 - ❌ **"Users will accept degradation for now"** – Once shipped, you're committed until the next build clears review
 - ❌ **"We don't have time to profile"** – You have less time if you guess wrong
 
-### One SwiftUI Instrument Recording (25-Minute Protocol)
+### One SwiftUI Instrument Recording
 
 Under production pressure, one good diagnostic recording beats random fixes:
 
-**Time Budget**:
-- Build in Release mode: 5 min
-- Launch and interact to trigger sluggishness: 3 min
-- Record SwiftUI Instrument trace: 5 min
-- Review Long View Body Updates lane: 5 min
-- Check Cause & Effect Graph: 5 min
-- Identify specific expensive view: 2 min
-
-**Total**: 25 minutes to know EXACTLY what's slow
+**The recording**:
+- Build in Release mode
+- Launch and interact to trigger sluggishness
+- Record SwiftUI Instrument trace
+- Review Long View Body Updates lane
+- Check Cause & Effect Graph
+- Identify specific expensive view
 
 **Then**:
-- Apply targeted fix (15-30 min)
-- Test in Instruments again (5 min)
+- Apply targeted fix
+- Test in Instruments again
 - Ship with confidence
 
-**Total time**: 45-60 minutes for diagnosis + fix (25 min diagnostic, 15-30 min fix, 5 min re-verify), leaving the rest of the deployment window for edge case testing.
-
-### Comparing Time Costs
+### Compare the Options
 
 #### Option A: Guess and Pray
-- Time to implement: 30 min
-- Time to submit: 20 min, plus an App Review
+- Implement a guess and submit it: one App Review
 - Time to learn it failed: after users install it
 - Total delay: a second fix and a second App Review
 - User suffering: Continues through both reviews
 
 #### Option B: One SwiftUI Instrument Recording
-- Time to diagnose: 25 min
-- Time to apply targeted fix: 20 min
-- Time to verify: 5 min
-- Time to submit: 20 min, plus an App Review
-- Total time: 70 minutes of work
+- Diagnose, apply one targeted fix, verify it in Instruments
+- Submit it: one App Review
 - User suffering: Stops after one review instead of two
 
-**Time cost of being wrong**:
-- A: a second review cycle + reputational damage + users suffering
-- B: 70 minutes + you know the actual problem + confidence in the fix
+**What a wrong guess costs**: a second review cycle, with users still seeing the problem and the cause still unknown.
 
 ### Real-World Example: Tab Transition Sluggishness
 
@@ -957,19 +947,19 @@ VP update: "Users still complaining"
 **Good approach** (Option B):
 ```
 "Running one SwiftUI Instrument recording of tab transition"
-[25 minutes later]
+[After the recording]
 "SwiftUI Instrument shows Long View Body Updates in ProductGridView during transition.
 Cause & Effect Graph shows ProductList rebuilding entire grid unnecessarily.
 Applying the dependency fix - per-item view models instead of one shared collection"
-[25 minutes to implement and test]
-"Submitted at 70 minutes. Verified with Instruments. Tab transitions now smooth."
+[After implementing and testing]
+"Submitted. Verified with Instruments. Tab transitions now smooth."
 ```
 
 ### When to Accept the Pressure (And Still be Right)
 
 Sometimes managers are right to push for speed. Accept the pressure IF:
 
-- [ ] You've run ONE SwiftUI Instrument recording (25 minutes)
+- [ ] You've run ONE SwiftUI Instrument recording
 - [ ] You know what specific view/operation is expensive
 - [ ] You have a targeted fix, not a guess
 - [ ] You've verified the fix in Instruments before shipping
@@ -1015,7 +1005,7 @@ This is different from guessing:
 
 | Question | Answer Yes? | Action |
 |----------|-------------|--------|
-| Have you run SwiftUI Instrument? | No | STOP - 25 min diagnostic |
+| Have you run SwiftUI Instrument? | No | STOP - make one recording first |
 | Do you know which view is expensive? | No | STOP - review Cause & Effect Graph |
 | Can you explain in one sentence why the fix helps? | No | STOP - you're guessing |
 | Have you verified the fix in Instruments? | No | STOP - test before shipping |

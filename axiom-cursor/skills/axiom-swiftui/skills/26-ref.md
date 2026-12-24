@@ -79,7 +79,7 @@ Attach `.toolbar {}` to individual views inside NavigationStack (not to Navigati
 }
 ```
 
-**#1 gotcha**: A toolbar on the NavigationStack itself shows no items.
+**Gotcha**: A toolbar on the NavigationStack itself shows no items.
 
 #### DefaultToolbarItem
 

@@ -119,7 +119,7 @@ failure); check that before concluding coverage is off. `overallCoverage` is a 0
 per-function numbers are in the file at `fullReportPath`. Outside MCP, `xcrun xccov view --report`
 reads the same data from the `xcresultBundlePath` that `RunAllTests` returns.
 
-**Why `RunSomeTests` first**: Running a single test takes seconds. Running all tests takes minutes. Iterate on the failing test, then verify the full suite once it passes.
+**Why `RunSomeTests` first**: A single test finishes sooner than the full suite. Iterate on the failing test, then verify the full suite once it passes.
 
 **`tests` is an array of specifiers**, each with `targetName` and `testIdentifier` — not bare
 test names. Source them from `GetTestList`.
@@ -367,7 +367,7 @@ After editing a file, the project may need a build to surface new diagnostics. D
 | "I'll translate the String Catalog by editing the JSON" | Read Xcode's `translation` skills, then use the String Catalog tools; Xcode's skills forbid direct `.xcstrings` edits |
 | "No workspace is open, so MCP is broken" | Normal headless starting state. `XcodeOpenWorkspace` or `XcodeNewProject` — don't ask the user to open Xcode. |
 | "tools/list worked, so I'm approved" | `tools/list` is not gated; only `tools/call` checks approval. Confirm your agent under `Permitted agents` first. |
-| "Run all tests every time" | `RunSomeTests` for iteration, `RunAllTests` for verification — saves minutes per cycle |
+| "Run all tests every time" | `RunSomeTests` for iteration, `RunAllTests` for verification |
 | "I'll parse the build log for errors" | `GetBuildLog` filters by `severity`, `pattern`, and `glob` server-side — filter, don't post-process |
 | "One tool call is enough" | Workflows (BuildFix, TestFix) use loops. Isolated calls miss the iteration pattern. |
 

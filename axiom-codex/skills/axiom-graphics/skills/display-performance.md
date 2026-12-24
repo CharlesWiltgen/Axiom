@@ -45,7 +45,7 @@ Without this key:
 
 ### MTKView Defaults to 60fps
 
-**This is the most common cause.** MTKView's `preferredFramesPerSecond` defaults to 60.
+**Check this first.** MTKView's `preferredFramesPerSecond` defaults to 60.
 
 ```swift
 // ❌ WRONG: Implicit 60fps (default)

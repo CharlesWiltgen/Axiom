@@ -1,6 +1,6 @@
 # Wallet Passes — Building, Signing, Distributing, Updating
 
-**You MUST use this skill for ANY Wallet pass integration** — boarding passes, event tickets, coupons, loyalty cards, store cards, generic passes. The signing chain (PKCS #7 detached + WWDR intermediate + S/MIME signing-time + manifest hashing) is the most long-lived and confusing part of the entire payments suite. Most teams burn 4–8 hours debugging signing on first integration before discovering missing WWDR, wrong key format, or a stale manifest — use a maintained server library to skip this. For order tracking (post-purchase) see `wallet-orders.md`. For pass.json schema details see `wallet-passes-ref.md`.
+**You MUST use this skill for ANY Wallet pass integration** — boarding passes, event tickets, coupons, loyalty cards, store cards, generic passes. The signing chain (PKCS #7 detached + WWDR intermediate + S/MIME signing-time + manifest hashing) is the part to get right first. A missing WWDR intermediate, a wrong key format or a stale manifest each breaks it without saying which — use a maintained server library to avoid them. For order tracking (post-purchase) see `wallet-orders.md`. For pass.json schema details see `wallet-passes-ref.md`.
 
 ## Pass Anatomy
 
@@ -177,7 +177,7 @@ Drag the `.pkpass` onto a running iOS Simulator. Wallet shows the "Add" sheet if
 
 ### Step 9 — Verify the signature before distributing
 
-A silent Simulator failure doesn't tell you *why*. Run two checks before emailing a single real pass — together they catch the #1 failure (missing WWDR intermediate) without waiting for a customer to report a broken pass.
+A silent Simulator failure doesn't tell you *why*. Run two checks before emailing a single real pass — together they catch a missing WWDR intermediate and a manifest that changed after signing, without waiting for a customer to report a broken pass. Neither check hashes the bundle's files: if `pass.json` or an image changed after you wrote the manifest, both succeed and Wallet still rejects the pass. Regenerate the manifest and the signature on every build.
 
 **1. Confirm the WWDR intermediate is actually embedded.** A leaf-only signature imports as "invalid":
 
@@ -187,17 +187,17 @@ openssl pkcs7 -inform DER -in signature -print_certs -noout
 # Only one (the leaf) = WWDR is missing → Wallet rejects the pass.
 ```
 
-**2. Confirm the detached signature matches the current manifest** (catches a stale `manifest.json`, a tampered bundle, or the wrong signing key):
+**2. Confirm the detached signature matches the current manifest** (catches a `manifest.json` that changed after signing, or a key that doesn't belong to the certificate):
 
 ```bash
 openssl smime -verify -in signature -inform DER -content manifest.json -noverify
 # "Verification successful" = the envelope is well-formed and the signature matches manifest.json.
-# A digest/verify error = stale manifest, tampered bundle, or wrong key.
+# A digest/verify error = manifest changed after signing, or wrong key.
 ```
 
 `-noverify` disables trust-root checking — so you don't need Apple's root on hand to validate structure + content match. It does **not** inspect the cert chain, which is exactly why check 1 lists the embedded certs directly. (To also verify against a trust store, drop `-noverify` and pass `-CAfile` with Apple's root.) A clean result from both checks plus a successful Simulator "Add" is the minimum gate before distribution.
 
-> **Recommendation: don't roll your own signing.** Server-side libraries exist for Node (`passkit-generator`), Ruby (`pkpass`), Python (`wallet-py3k`, `python-passkit`), Go, and others. Use one. Most signing failures in production come from scratch implementations.
+> **Recommendation: don't roll your own signing.** Server-side libraries exist for Node (`passkit-generator`), Ruby (`pkpass`), Python (`wallet-py3k`, `python-passkit`), Go, and others. Use one.
 
 ## Distribution Channels
 

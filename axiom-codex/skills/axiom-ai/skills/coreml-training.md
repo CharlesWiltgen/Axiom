@@ -83,7 +83,7 @@ nonisolated func personalize(modelAt compiledModelURL: URL, with userData: any M
 
 **`MLUpdateTask` only works with NeuralNetwork-spec models (and k-nearest-neighbors classifiers, or a pipeline whose last model is one of these) — NOT ML Program (`.mlpackage`) models from modern PyTorch/TensorFlow conversion.** You make a model updatable with coremltools `NeuralNetworkBuilder.make_updatable(layer_names)` (k-NN: `KNearestNeighborsClassifierBuilder`, updatable by default), which supports **only `innerProduct` (fully-connected) and `convolution` layers**, and exists only for the NN-spec format.
 
-This is the single most important fact about on-device personalization, and the reason it's rarely used in new projects: if your pipeline converts a PyTorch/TF model the modern way, you get an `.mlpackage` that **cannot** be personalized with `MLUpdateTask`. Developers routinely discover this after building most of the pipeline. Surface it on day one:
+This is the single most important fact about on-device personalization: if your pipeline converts a PyTorch/TF model the modern way, you get an `.mlpackage` that **cannot** be personalized with `MLUpdateTask`. Surface it on day one:
 
 - Modern conversion (`coremltools.convert` → `.mlpackage`) → **no `MLUpdateTask`**.
 - On-device personalization required → you must build/convert to an **NN-spec** model and call `make_updatable()` — accepting NN-spec's constraints and legacy status.

@@ -3,7 +3,7 @@
 
 ## Overview
 
-Systematic accessibility diagnosis and remediation for Apple platform apps. Covers the most common accessibility issues users hit, and what must work before you declare support in Accessibility Nutrition Labels.
+Systematic accessibility diagnosis and remediation for Apple platform apps. Covers common accessibility issues, and what must work before you declare support in Accessibility Nutrition Labels.
 
 **Core principle** Accessibility is not optional. No App Store guideline requires it, but people who depend on VoiceOver, Dynamic Type, and sufficient contrast can't use an app without them, Accessibility Nutrition Labels put your support on the product page, and accessibility laws apply to many apps.
 

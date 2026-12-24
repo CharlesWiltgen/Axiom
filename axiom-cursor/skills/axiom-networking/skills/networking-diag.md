@@ -23,9 +23,7 @@ If you see ANY of these, suspect a networking misconfiguration, not framework br
 
 - ❌ **FORBIDDEN** "Network.framework is broken, we should rewrite with sockets"
   - Network.framework powers URLSession, used in every iOS app
-  - Handles edge cases you'll spend months discovering with sockets
-  - Apple engineers have 10+ years of production debugging baked into framework
-  - Switching to sockets will expose you to 100+ edge cases
+  - It handles IPv4/IPv6 racing, proxies and VPNs; with sockets you'd have to find and handle those cases yourself
 
 **Critical distinction** Simulator uses macOS networking stack (not iOS), hides cellular-specific issues (IPv6-only networks), and doesn't simulate network transitions. **MANDATORY: Test on real device with real network conditions.**
 

@@ -27,7 +27,7 @@ If you're doing ANY of these, STOP and use the patterns in this skill:
 // Debug signed without App Sandbox, Release with it: it worked in Xcode, you shipped.
 // Then users report "can't open files" or "settings lost."
 ```
-**Why this fails**: A build is sandboxed only if it is signed with the `com.apple.security.app-sandbox` entitlement; the build configuration doesn't decide it. A target without the App Sandbox capability is unrestricted by the sandbox in every configuration (privacy prompts and file permissions still apply), and when Debug and Release sign different entitlements, file operations that work in one can fail in the other. This is the #1 cause of "works on my machine" bugs in macOS development.
+**Why this fails**: A build is sandboxed only if it is signed with the `com.apple.security.app-sandbox` entitlement; the build configuration doesn't decide it. A target without the App Sandbox capability is unrestricted by the sandbox in every configuration (privacy prompts and file permissions still apply), and when Debug and Release sign different entitlements, file operations that work in one can fail in the other.
 
 #### 2. Hardcoding file paths
 ```swift
@@ -211,7 +211,7 @@ URLs from `NSOpenPanel`, `NSSavePanel`, and Dock drag-and-drop come with securit
 
 ## Security-Scoped Bookmarks
 
-This is the pattern developers get wrong most often. Follow every step.
+This pattern is easy to get wrong. Follow every step.
 
 **Entitlement prerequisite.** Creating `.withSecurityScope` bookmarks requires the bookmark entitlement: `com.apple.security.files.bookmarks.app-scope` for app-scoped bookmarks, `com.apple.security.files.bookmarks.document-scope` for document-relative ones. If `bookmarkData(options: .withSecurityScope)` throws, or a resolved bookmark's `startAccessingSecurityScopedResource()` always returns `false` despite valid data, a missing bookmark entitlement is the usual cause — check it before debugging the code. (Recent macOS is sometimes lenient and resolves bookmarks without it, but Apple still documents it as required — declare it so you're not depending on undocumented behavior.)
 

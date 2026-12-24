@@ -294,9 +294,9 @@ digraph tree6 {
 
 **Reality**: Revoking a distribution certificate invalidates ALL provisioning profiles that use it — across ALL team members and CI systems. Every developer needs new certificates. Every CI pipeline breaks. Every profile needs regeneration. The "5 minute fix" becomes a team-wide outage until every machine and pipeline has the new identity.
 
-**Correct action**: Diagnose the specific issue with Steps 1-4. Most signing failures are a single expired or mismatched component, not a systemic problem.
+**Correct action**: Diagnose the specific issue with Steps 1-4. A single expired or mismatched component can cause the whole failure, and fixing it leaves everyone else's signing alone.
 
-**Push-back template**: "Revoking certificates breaks signing for everyone on the team and all CI pipelines. Let me run the diagnostic steps first — it's usually a single expired cert or mismatched profile, fixable without affecting anyone else."
+**Push-back template**: "Revoking certificates breaks signing for everyone on the team and all CI pipelines. Let me run the diagnostic steps first — if it's a single expired cert or mismatched profile, we can fix it without affecting anyone else."
 
 ### Scenario 2: "Xcode updated, signing broke — rollback"
 
@@ -316,7 +316,7 @@ digraph tree6 {
 
 **Pressure**: "Just do it again, it'll probably work this time."
 
-**Reality**: Archive "corruption" is extremely rare. Export failures are almost always: wrong ExportOptions.plist method, wrong certificate type in the archive, or profile mismatch. Re-archiving with the same settings produces the same result.
+**Reality**: A failed export or upload doesn't mean the archive is corrupted. Check for a wrong ExportOptions.plist method, a wrong certificate type in the archive, or a profile mismatch. Re-archiving with the same settings produces the same result.
 
 **Correct action**: Inspect the archive before re-building:
 1. `codesign -dvv` on the .app inside the .xcarchive to see what signed it (the Authority lines). With automatic signing, an archive is normally signed for development and re-signed at export

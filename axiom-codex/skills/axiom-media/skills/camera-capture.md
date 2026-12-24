@@ -205,8 +205,6 @@ class CameraManager: NSObject, ObservableObject {  // ObservableObject so Patter
 }
 ```
 
-**Cost**: 30 min implementation
-
 ### Pattern 2: SwiftUI Camera Preview
 
 **Use case**: Display camera preview in SwiftUI view.
@@ -245,8 +243,6 @@ struct CameraView: View {
     }
 }
 ```
-
-**Cost**: 20 min implementation
 
 ### Pattern 3: Rotation Handling with RotationCoordinator
 
@@ -303,8 +299,6 @@ func capturePhoto() {
 ```
 
 **iPhone Duo**: The rotation coordinator updates when your app moves between displays — keep applying its angles on every change. Once you apply the capture angle, disable sensor-orientation compensation for performance; every Duo front camera enables it by default: `photoOutput.isCameraSensorOrientationCompensationEnabled = false` (skills/camera-capture-ref.md, Sensor Orientation Compensation).
-
-**Cost**: 45 min implementation, prevents 2+ hours debugging rotation issues
 
 ### Pattern 4: Responsive Capture Pipeline
 
@@ -524,8 +518,6 @@ PHImageManager.default().requestImage(
 - Use PhotoKit adjustments after processing for edits
 - Get proxy into library ASAP - limited time when backgrounded
 
-**Cost**: 1 hour implementation, prevents "camera feels slow" complaints
-
 ### Pattern 5: Session Interruption Handling
 
 **Use case**: Handle phone calls, multitasking, system camera usage.
@@ -597,8 +589,6 @@ class CameraManager {
 }
 ```
 
-**Cost**: 30 min implementation, prevents "camera freezes" bug reports
-
 ### Pattern 6: Camera Switching (Front/Back)
 
 **Use case**: Toggle between front and back cameras.
@@ -661,8 +651,6 @@ func switchCamera() {
 - An individual camera gives its full capabilities, but your app then owns the switch on open and close.
 - The toggle above flips `position`, which on Duo doesn't say which way a camera faces: a `.front` camera can face away, and flipped open with your app on the outer display, a rear camera and the outer front camera both face the user. Toggling by direction needs the 27.1 API in skills/camera-capture-ref.md (iPhone Duo Front Cameras); below iOS 27.1, the virtual front camera with this toggle is the available path.
 - To show UI on the outer display while the camera runs on the inner one, see axiom-swiftui (skills/iphone-duo.md, Scenes and Accessories).
-
-**Cost**: 20 min implementation
 
 ### Pattern 7: Video Recording
 
@@ -735,8 +723,6 @@ extension CameraManager: AVCaptureFileOutputRecordingDelegate {
 }
 ```
 
-**Cost**: 45 min implementation
-
 ### Pattern 8: Fast Camera Launch with Deferred Start
 
 **Use case**: Get the preview frame on screen as fast as possible — deferred start cut launch roughly in half in Apple's demo app (WWDC 2026-303). The single most important factor in a camera launch feeling fast is how quickly preview appears.
@@ -786,7 +772,7 @@ class DeferredStartDelegate: NSObject, AVCaptureSessionDeferredStartDelegate {
 
 **The catch**: deferring the photo output speeds up preview but the **time to first capture stays the same** — the output still has to initialize before a capture can begin. Pair deferred start with `isResponsiveCaptureEnabled = true` (Pattern 4b) so the photo output can buffer several requests while it finishes initializing. (In manual mode, a capture requested before you call `runDeferredStartWhenNeeded()` makes the session run deferred start for you.)
 
-**Cost**: 1 hour implementation. It halved launch time in Apple's demo app; expect less if the iOS 26 defaults already defer your outputs
+**Gain**: It halved launch time in Apple's demo app; expect less if the iOS 26 defaults already defer your outputs
 
 ### Pattern 9: Deterministic High-Data-Rate Recording `OS27`
 
@@ -811,8 +797,6 @@ movieOutput.startRecording(to: movieFileURL, recordingDelegate: delegate)
 ```
 
 See camera-capture-ref "Session Cost and System Pressure" for the companion APIs (`hardwareCost`, `systemPressureState`) that keep long recordings sustainable.
-
-**Cost**: 30 min implementation
 
 ## Anti-Patterns
 
@@ -925,11 +909,11 @@ device.enabledExposureSignals = [.document]
 **Reality**: First user who gets a phone call while using camera will see frozen UI. App Store review may catch this.
 
 **Correct action**:
-1. Implement interruption handling (30 min)
+1. Implement interruption handling
 2. Test by calling your test device during camera use
 3. Verify UI shows appropriate feedback
 
-**Push-back template**: "Camera captures work, but the app freezes if a phone call comes in. I need 30 minutes to handle interruptions properly and avoid 1-star reviews."
+**Push-back template**: "Camera captures work, but the app freezes if a phone call comes in. I want to handle interruptions before we ship, so a call doesn't leave users with a frozen camera."
 
 ### Scenario 2: "The Camera is Too Slow"
 

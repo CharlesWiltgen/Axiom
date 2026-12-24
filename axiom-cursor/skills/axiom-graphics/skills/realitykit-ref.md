@@ -140,13 +140,13 @@ let component = CollisionComponent(
 
 ### ShapeResource Types
 
-| Method | Description | Performance |
-|--------|-------------|-------------|
-| `.generateBox(size:)` | Axis-aligned box | Fastest |
-| `.generateSphere(radius:)` | Sphere | Fast |
-| `.generateCapsule(height:radius:)` | Capsule | Fast |
-| `.generateConvex(from:)` | Convex hull from mesh | Moderate |
-| `.generateStaticMesh(from:)` | Exact mesh | Slowest (static only) |
+| Method | Description | Cost and Limits |
+|--------|-------------|-----------------|
+| `.generateBox(size:)` | Axis-aligned box | No mesh to process |
+| `.generateSphere(radius:)` | Sphere | No mesh to process |
+| `.generateCapsule(height:radius:)` | Capsule | No mesh to process |
+| `.generateConvex(from:)` | Convex hull from mesh | Keep the vertex count small; more vertices hurt performance |
+| `.generateStaticMesh(from:)` | Exact mesh | Preprocessing takes significant time on large meshes; `.static` bodies only, and not for triggers |
 
 ### PhysicsBodyComponent
 

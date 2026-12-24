@@ -153,7 +153,7 @@ let connection = NetworkConnection(
 #### Protocol Stack Composition
 
 ```swift
-// TLS over TCP (most common)
+// TLS over TCP
 TLS()
 
 // QUIC (TLS + UDP, multiplexed streams; ALPN is required)
@@ -1355,11 +1355,11 @@ Before shipping networking code:
 - [ ] Personal hotspot (expensive path)
 
 ### Performance
-- [ ] Connection establishment < 500ms (check logs)
+- [ ] Connection establishment time checked in logs (rule of thumb: < 500ms; compare with your own baseline)
 - [ ] Using batch for UDP (verify with Instruments)
 - [ ] Using contentProcessed for pacing (check send timing)
 - [ ] Profiled with Instruments Network template
-- [ ] CPU usage acceptable (< 10% for networking)
+- [ ] CPU usage acceptable (rule of thumb: < 10% for networking; measure with Time Profiler)
 - [ ] Memory stable (no leaks, check [weak self])
 
 ### Error Handling

@@ -1,13 +1,13 @@
 
 # Apple Music Library Enumeration
 
-**Time cost**: 15-20 minutes. Two of the traps below return *plausible wrong answers* rather than errors, and unit tests cannot catch either one — the premise is wrong, not the code.
+Two of the traps below return *plausible wrong answers* rather than errors, and unit tests cannot catch either one — the premise is wrong, not the code.
 
 ## Key Insight
 
 **MusicKit and MediaPlayer do not enumerate the same population.** `MusicKit.Playlist.entries` is MusicKit's view of the playlist and can contain entries with no local representation; `MPMediaPlaylist.items` is what exists in **this device's local media library**. They use different identifiers, have opposite performance characteristics, and on three platforms only one of them exists at all.
 
-Treating a count difference between them as a data-integrity signal is the single most expensive mistake in this domain. See Rule 1.
+Don't treat a count difference between them as a data-integrity signal. See Rule 1.
 
 For *playing* Apple Music content and publishing Now Playing metadata, see `now-playing-musickit`. This skill covers reading the library.
 

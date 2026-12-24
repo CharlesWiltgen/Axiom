@@ -70,7 +70,7 @@ Image(systemName: "cloud.rain.fill")
 // Cloud is full blue, rain drops are lighter blue
 ```
 
-**When to use**: When you want visual depth but still want the icon to feel cohesive with a single hue. Most common choice for polished UI.
+**When to use**: When you want visual depth but still want the icon to feel cohesive with a single hue.
 
 ### Palette
 
@@ -155,7 +155,7 @@ Fire once when a value changes. The symbol performs the animation and returns to
 
 #### Bounce
 
-The most common discrete effect. A brief, springy animation.
+A discrete effect: one brief, springy animation.
 
 ```swift
 @State private var downloadCount = 0

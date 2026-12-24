@@ -345,7 +345,7 @@ digraph acl_decision {
 |---|---|---|
 | .biometryCurrentSet | Invalidated if biometry enrollment changes | Banking, medical — re-auth on new fingerprint/face |
 | .biometryAny | Survives enrollment changes | Convenience auth, app lock |
-| .userPresence | Biometry with passcode fallback | Most common choice — works even if biometry fails |
+| .userPresence | Biometry with passcode fallback | General use — works even if biometry fails |
 | .devicePasscode | Passcode only, no biometry prompt | Accessibility-first or biometry-averse users |
 
 ### LAContext for Reuse

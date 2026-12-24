@@ -288,7 +288,7 @@ For full authorization decision trees, monitoring patterns, and background locat
 
 ## Part 5: SwiftUI Map Quick Start
 
-The most common pattern — a map with markers and user location:
+The basic pattern — a map with markers and user location:
 
 ```swift
 struct ContentView: View {

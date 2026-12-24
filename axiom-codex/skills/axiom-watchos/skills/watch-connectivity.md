@@ -12,7 +12,7 @@ Use when:
 
 #### Related Skills
 
-- Use `watch-device-diag.md` **first** when you are not certain the problem is your code — Xcode's connection to the Watch and your app's `WCSession` are separate layers, and redesigning `WCSession` to compensate for a broken debugger tunnel is the most expensive mistake in watchOS development
+- Use `watch-device-diag.md` **first** when you are not certain the problem is your code — Xcode's connection to the Watch and your app's `WCSession` are separate layers, and redesigning `WCSession` to compensate for a broken debugger tunnel changes code that was never at fault
 - Use `platform-basics.md` for independent-app configuration and `WKRunsIndependentlyOfCompanionApp`
 - Use `background-and-networking.md` for URLSession background tasks and TN3135 networking limits — which often replace Watch Connectivity entirely
 - Use `smart-stack-and-complications.md` for widget timeline reloads driven by incoming transfers
@@ -161,7 +161,7 @@ Requires `isReachable == true` on both sides. Reply handler must return quickly 
 
 ## Always Complete Every Background Task
 
-**This is the single most common Watch Connectivity crash pattern.** watchOS wakes the app for `WKWatchConnectivityRefreshBackgroundTask` to deliver queued transfers. If the app fails to call `setTaskCompletedWithSnapshot(_:)` on every task, the background-time budget drains — and the next time it runs out, the app crashes.
+**An incomplete background task can crash the app.** watchOS wakes the app for `WKWatchConnectivityRefreshBackgroundTask` to deliver queued transfers. If the app fails to call `setTaskCompletedWithSnapshot(_:)` on every task, the background-time budget drains — and the next time it runs out, the app crashes.
 
 The correct shape: retain the tasks in an array, complete them when (a) your handler is done, (b) `activationState` settles to `.activated`, and (c) `hasContentPending` becomes `false`:
 

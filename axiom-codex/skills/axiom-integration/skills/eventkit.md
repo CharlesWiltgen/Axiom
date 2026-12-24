@@ -148,10 +148,10 @@ guard try await store.requestFullAccessToReminders() else { return }
 
 ## Anti-Patterns
 
-| Pattern | Time Cost | Why It's Wrong | Fix |
+| Pattern | Consequence | Why It's Wrong | Fix |
 |---------|-----------|----------------|-----|
 | Requesting full access for "add to calendar" | More denied prompts | Full access asks for the entire calendar when the app only needs to add one event | Use EventKitUI or write-only |
-| Omitting the access-level usage-description key | 1-2 hours debugging | With no key, the system denies the request without prompting. With only the older `NSCalendarsUsageDescription` / `NSRemindersUsageDescription`, Apple's docs disagree: a fallback (TN3153) or a denial | Add the key that matches the access level you request |
+| Omitting the access-level usage-description key | No prompt, no access | With no key, the system denies the request without prompting. With only the older `NSCalendarsUsageDescription` / `NSRemindersUsageDescription`, Apple's docs disagree: a fallback (TN3153) or a denial | Add the key that matches the access level you request |
 | Calling deprecated `requestAccess(to:)` | Throws error | The old API throws, does not prompt | Use `requestFullAccessToEvents()` or `requestWriteOnlyAccessToEvents()` |
 | Creating multiple EKEventStore instances | Stale data bugs | Objects from one store cannot be used with another | Create one store, reuse it |
 | Adding 86,400 seconds to mean "tomorrow, same time" | DST bugs | A day is 23 or 25 hours long at a DST change, so the wall-clock time shifts | Use `Calendar.current.date(byAdding: .day, value: 1, to:)` |

@@ -229,7 +229,7 @@ Suggestions appear in a list below the search field when the user is typing.
 }
 ```
 
-**Without `.searchCompletion()`**: Suggestions display but tapping them does nothing to the search field. This is the most common suggestions bug.
+**Without `.searchCompletion()`**: Suggestions display but tapping them does nothing to the search field.
 
 ### Complete Suggestion Pattern
 

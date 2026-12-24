@@ -290,7 +290,7 @@ privateDatabase.add(operation)
 ### Private Database
 
 ```swift
-// ✅ Private database (most common)
+// ✅ Private database (the user's own data)
 let privateDB = CKContainer.default().privateCloudDatabase
 
 // User must be signed into iCloud

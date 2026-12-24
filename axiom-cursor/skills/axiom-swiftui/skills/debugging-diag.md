@@ -52,7 +52,6 @@ xcodebuild build -scheme YourScheme -configuration Release
 #    DerivedData folder (scoped script: axiom-build build-debugging, Issue 1)
 ```
 
-**Time cost**: 5 minutes
 **Why**: Debug mode produces misleading profiling data
 
 ---
@@ -100,8 +99,6 @@ SwiftUI view issue after basic troubleshooting?
 ## Diagnostic Patterns
 
 ### Pattern D1: Self._printChanges() Analysis
-
-**Time cost**: 5 minutes
 
 **Symptom**: Need to understand exactly why view body runs
 
@@ -185,8 +182,6 @@ MyView: @self, @identity, __count changed.
 
 ### Pattern D2: SwiftUI Instrument Investigation
 
-**Time cost**: 25 minutes
-
 **Symptom**: Complex update patterns that Self._printChanges() can't fully explain
 
 **When to use**:
@@ -203,7 +198,7 @@ MyView: @self, @identity, __count changed.
 
 **Steps**:
 
-#### 1. Launch Instruments (5 min)
+#### 1. Launch Instruments
 ```bash
 # Build Release
 xcodebuild build -scheme YourScheme -configuration Release
@@ -213,12 +208,12 @@ xcodebuild build -scheme YourScheme -configuration Release
 # Choose "SwiftUI" template
 ```
 
-#### 2. Record Trace (3 min)
+#### 2. Record Trace
 - Click Record button
 - Perform the action that triggers unexpected updates
 - Stop recording (10-30 seconds of interaction is enough)
 
-#### 3. Analyze Long View Body Updates (5 min)
+#### 3. Analyze Long View Body Updates
 - Look at **Long View Body Updates lane**
 - Any orange/red bars? Those are expensive views
 - Click on a long update → Detail pane shows view name
@@ -229,13 +224,13 @@ xcodebuild build -scheme YourScheme -configuration Release
 
 **Fix**: Move expensive operation to model layer, cache result
 
-#### 4. Analyze Unnecessary Updates (7 min)
+#### 4. Analyze Unnecessary Updates
 - Highlight time range of user action (e.g., tapping favorite button)
 - Expand hierarchy in detail pane
 - **Count updates** — more than expected?
 - Hover over view → Click arrow → "Show Causes"
 
-#### 5. Interpret Cause & Effect Graph (5 min)
+#### 5. Interpret Cause & Effect Graph
 
 **Graph nodes**:
 ```
@@ -275,8 +270,6 @@ xcodebuild build -scheme YourScheme -configuration Release
 
 ### Pattern D3: View Identity Investigation
 
-**Time cost**: 15 minutes
-
 **Symptom**: @State values reset unexpectedly, or views don't animate
 
 **When to use**:
@@ -289,7 +282,7 @@ xcodebuild build -scheme YourScheme -configuration Release
 
 **Investigation steps**:
 
-#### 1. Check for conditional placement (5 min)
+#### 1. Check for conditional placement
 
 ```swift
 // ❌ PROBLEM: Identity changes with condition
@@ -304,7 +297,7 @@ CounterView()
 
 **Find**: Search codebase for views inside `if/else` that hold state
 
-#### 2. Check .id() modifiers (5 min)
+#### 2. Check .id() modifiers
 
 ```swift
 // ❌ PROBLEM: .id() changes when data changes
@@ -318,7 +311,7 @@ DetailView()
 
 **Find**: Search codebase for `.id(` — check if ID values change
 
-#### 3. Check ForEach identifiers (5 min)
+#### 3. Check ForEach identifiers
 
 ```swift
 // ❌ WRONG: Index-based ID
@@ -357,8 +350,6 @@ ForEach(items, id: \.id) { item in
 
 ### Pattern D4: Environment Dependency Check
 
-**Time cost**: 10 minutes
-
 **Symptom**: Many views updating when unrelated data changes
 
 **When to use**:
@@ -370,7 +361,7 @@ ForEach(items, id: \.id) { item in
 
 **Investigation steps**:
 
-#### 1. Find environment writes (3 min)
+#### 1. Find environment writes
 
 ```bash
 # Search for environment modifiers in current project
@@ -387,7 +378,7 @@ grep -r "\.environment(" --include="*.swift" .
 .environment(appModel)  // @Observable: a property change updates only the views that read it
 ```
 
-#### 2. Check what's in environment (3 min)
+#### 2. Check what's in environment
 
 Using Pattern D2 (Instruments), check Cause & Effect Graph:
 - Find the "EnvironmentWriter" nodes (your `.environment` writes) and "External Environment" nodes (system values such as color scheme)
@@ -397,7 +388,7 @@ Using Pattern D2 (Instruments), check Cause & Effect Graph:
 - Is this value changing every scroll/animation frame?
 - Do all these views actually need this value?
 
-#### 3. Apply fix (4 min)
+#### 3. Apply fix
 
 **Fix A: Remove from environment** (if frequently changing):
 ```swift
@@ -432,8 +423,6 @@ var body: some View {
 
 ### Pattern D5: Preview Diagnostics
 
-**Time cost**: 10 minutes
-
 **Symptom**: Preview won't load or crashes with unclear error
 
 **When to use**:
@@ -443,7 +432,7 @@ var body: some View {
 
 **Investigation steps**:
 
-#### 1. Use Preview Diagnostics Button (2 min)
+#### 1. Use Preview Diagnostics Button
 
 **Location**: Editor menu → Canvas → Show Diagnostics
 
@@ -453,7 +442,7 @@ var body: some View {
 - State initialization issues
 - Preview-specific problems
 
-#### 2. Check crash logs (3 min)
+#### 2. Check crash logs
 
 ```bash
 # Open crash logs directory
@@ -468,7 +457,7 @@ ls -lt ~/Library/Logs/DiagnosticReports/ | grep -iE "preview|YourApp" | head -5
 - Libraries that failed to load (`Library not loaded`)
 - Framework initialization failures
 
-#### 3. Isolate the problem (5 min)
+#### 3. Isolate the problem
 
 **Create minimal preview**:
 ```swift
@@ -574,9 +563,7 @@ If you hear ANY of these under deadline pressure, **STOP and use diagnostic patt
 
 ### Mandatory Protocol (No Shortcuts)
 
-**Total time budget**: 90 minutes
-
-#### Phase 1: Reproduce (15 min)
+#### Phase 1: Reproduce
 
 ```bash
 # 1. Get exact steps from user report
@@ -589,7 +576,7 @@ xcodebuild build -scheme YourApp -configuration Release
 
 **If can't reproduce**: Ask for video recording or device logs from affected users
 
-#### Phase 2: Diagnose with Pattern D2 (30 min)
+#### Phase 2: Diagnose with Pattern D2
 
 ```bash
 # Launch Instruments with SwiftUI template
@@ -609,7 +596,7 @@ xcodebuild build -scheme YourApp -configuration Release
 - What data change triggered it?
 - How many views updated?
 
-#### Phase 3: Apply Targeted Fix (20 min)
+#### Phase 3: Apply Targeted Fix
 
 Based on diagnostic findings:
 
@@ -631,7 +618,7 @@ Based on diagnostic findings:
 // Fix: Remove from environment, use direct parameter
 ```
 
-#### Phase 4: Verify (15 min)
+#### Phase 4: Verify
 
 ```bash
 # Record new Instruments trace
@@ -643,7 +630,7 @@ Based on diagnostic findings:
 # Test on device 10+ times
 ```
 
-#### Phase 5: Deploy with Evidence (10 min)
+#### Phase 5: Deploy with Evidence
 
 ```
 Slack to VP + team:
@@ -666,32 +653,27 @@ Submitting 2.1.1 now with an expedited review request. Will monitor for 24 hours
 - You verified the fix
 - You're shipping with confidence
 
-### Time Cost Comparison
+### Compare the Options
 
 #### Option A: Guess and Pray
-- Time to try random fixes: 30 min
-- Time to submit: 20 min
 - Time to learn it failed: One App Store review, usually up to 48 hours
 - Total delay: That review, plus another for the real fix
 - User suffering: Continues through both reviews
 - Risk: Made it worse, now TWO bugs
 
 #### Option B: Diagnostic Protocol (This Skill)
-- Time to diagnose: 45 min
-- Time to apply targeted fix: 20 min
-- Time to verify: 15 min
-- Time to submit: 10 min
-- Total time: 90 minutes, then one review
+- Diagnose, apply one targeted fix, verify it, submit with the evidence
+- Total delay: One review
 - User suffering: Stops when that review clears
 - Confidence: High (evidence-based fix)
 
-**Savings**: One full review cycle + avoid making it worse
+**What a wrong guess costs**: One more full review cycle, and possibly a second bug
 
 ### When Pressure is Legitimate
 
 Sometimes managers are right to push for speed. Accept the pressure IF:
 
-✅ You've completed diagnostic protocol (90 minutes)
+✅ You've completed diagnostic protocol
 ✅ You know exact view/operation causing issue
 ✅ You have targeted fix, not a guess
 ✅ You've verified in Instruments before shipping
@@ -703,22 +685,22 @@ Sometimes managers are right to push for speed. Accept the pressure IF:
 
 If pressured to skip diagnostics:
 
-> "I understand the urgency. If we guess and we're wrong, users wait through a second App Store review for the real fix. The diagnostic protocol takes 90 minutes total and gives us evidence-based confidence. We'll have a verified fix submitted in under 2 hours, with an expedited review request. The math says diagnostics is the fastest path to resolution."
+> "I understand the urgency. If we guess and we're wrong, users wait through a second App Store review for the real fix. The diagnostic protocol shows us which view causes the freeze, and we check the fix in Instruments before we submit it with an expedited review request. That gives us the best chance of fixing this in one review."
 
 ---
 
 ## Quick Reference Table
 
-| Symptom | Likely Cause | First Check | Pattern | Fix Time |
-|---------|--------------|-------------|---------|----------|
-| View doesn't update | Missing observer / Wrong state | Self._printChanges() | D1 | 10 min |
-| View updates too often | Broad dependencies | Self._printChanges() → Instruments | D1 → D2 | 30 min |
-| State resets | Identity change | .id() modifiers, conditionals | D3 | 15 min |
-| Cascade updates | Environment issue | Environment modifiers | D4 | 20 min |
-| Preview crashes | Missing deps / Bad init | Diagnostics button | D5 | 10 min |
-| Intermittent issues | Identity or timing | Reproduce 30+ times | D3 | 30 min |
-| Long updates (performance) | Expensive body operation | Instruments (SwiftUI + Time Profiler) | D2 | 30 min |
-| iOS 26 integration works on second activation but not first | A `@State` write from `.onGeometryChange` during initial layout disrupts a system reconciliation that runs once at TabView/NavigationStack setup | Strip parent view's modifier chain to bare minimum, re-add one at a time | skills/nav-diag.md Pattern 4e (concrete case) | 30-45 min |
+| Symptom | Likely Cause | First Check | Pattern |
+|---------|--------------|-------------|---------|
+| View doesn't update | Missing observer / Wrong state | Self._printChanges() | D1 |
+| View updates too often | Broad dependencies | Self._printChanges() → Instruments | D1 → D2 |
+| State resets | Identity change | .id() modifiers, conditionals | D3 |
+| Cascade updates | Environment issue | Environment modifiers | D4 |
+| Preview crashes | Missing deps / Bad init | Diagnostics button | D5 |
+| Intermittent issues | Identity or timing | Reproduce 30+ times | D3 |
+| Long updates (performance) | Expensive body operation | Instruments (SwiftUI + Time Profiler) | D2 |
+| iOS 26 integration works on second activation but not first | A `@State` write from `.onGeometryChange` during initial layout disrupts a system reconciliation that runs once at TabView/NavigationStack setup | Strip parent view's modifier chain to bare minimum, re-add one at a time | skills/nav-diag.md Pattern 4e (concrete case) |
 
 ---
 
@@ -728,8 +710,8 @@ Before shipping ANY fix:
 
 | Question | Answer Yes? | Action |
 |----------|-------------|--------|
-| Have you used Self._printChanges()? | No | STOP - Pattern D1 (5 min) |
-| Have you run SwiftUI Instrument? | No | STOP - Pattern D2 (25 min) |
+| Have you used Self._printChanges()? | No | STOP - Pattern D1 |
+| Have you run SwiftUI Instrument? | No | STOP - Pattern D2 |
 | Can you explain in one sentence what caused the issue? | No | STOP - you're guessing |
 | Have you verified the fix in Instruments? | No | STOP - test before shipping |
 | Did you check for simpler explanations? | No | STOP - review diagnostic patterns |
@@ -755,8 +737,8 @@ Before shipping ANY fix:
 ### Mistake 2: "Instruments is too slow for quick fixes"
 
 **Why it's wrong**: Guessing is slower when you're wrong
-- 25 min diagnostic = certain fix
-- 5 min guess × 3 failed attempts = 15 min + still broken
+- A recording shows which view is expensive and what triggered it
+- A failed guess leaves the bug in place and tells you nothing about the cause
 
 **Right approach**:
 - Always profile for production issues

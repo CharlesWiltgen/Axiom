@@ -53,7 +53,7 @@ All three need `minimum_deployment_target` ≥ `ct.target.iOS18`, as do vector p
 
 ## Always Re-Measure After Compressing
 
-Lossy by definition → eval set before and after every pass, on a realistic input distribution. Fine on synthetic inputs can collapse on real ones. Most-skipped step; most expensive to discover in production. Locating the damaged op → `coreml-diag.md` (Accuracy Loss After Compression).
+Lossy by definition → eval set before and after every pass, on a realistic input distribution. Fine on synthetic inputs can collapse on real ones. Skip this and you find out in production. Locating the damaged op → `coreml-diag.md` (Accuracy Loss After Compression).
 
 ## Boundary
 

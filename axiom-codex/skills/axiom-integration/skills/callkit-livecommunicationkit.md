@@ -167,7 +167,7 @@ IdentityLookup also provides SMS/MMS filtering via `ILMessageFilterExtension` (`
 
 ## Common Mistakes
 
-- Not reporting a call on a VoIP push your app was required to report — the #1 way to get your app terminated and VoIP pushes cut off.
+- Not reporting a call on a VoIP push your app was required to report — the system terminates your app, and repeated failures can stop VoIP pushes from reaching it.
 - Doing network work before `reportNewIncomingCall` — report first, fetch after.
 - Sending non-call data over VoIP pushes — use APNs/UserNotifications.
 - Activating `AVAudioSession` yourself instead of waiting for `provider(_:didActivate:)`.

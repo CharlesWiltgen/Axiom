@@ -27,7 +27,7 @@ Use when:
 → The skill shows `.toolbar { ToolbarItem(placement: .primaryAction) { ... } }` and explains why `.primaryAction` is preferred over `.topBarTrailing` for cross-platform behavior.
 
 #### 2. "My toolbar items aren't showing up."
-→ The skill covers the most common cause: on iOS and iPadOS, `.toolbar` must be inside a navigation container (NavigationStack, NavigationSplitView, or sheet's nav), which supplies the bar. On macOS the window's own toolbar shows the items without one.
+→ The skill covers the first cause to check: on iOS and iPadOS, `.toolbar` must be inside a navigation container (NavigationStack, NavigationSplitView, or sheet's nav), which supplies the bar. On macOS the window's own toolbar shows the items without one.
 
 #### 3. "Should I use ToolbarItem or ToolbarItemGroup?"
 → Decision tree: ToolbarItemGroup for tightly-related actions sharing one placement; separate ToolbarItems when you want independent placements or per-item visibility logic.
@@ -93,7 +93,7 @@ digraph toolbars {
 
 ## Pattern 1: Basic Toolbar with Primary Action
 
-The most common case — a single Save / Done / Add button.
+For a single Save / Done / Add button.
 
 ```swift
 NavigationStack {

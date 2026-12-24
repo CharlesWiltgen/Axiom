@@ -3,7 +3,7 @@
 
 ## Overview
 
-Block retain cycles are the #1 cause of Objective-C memory leaks. When a block captures `self` and is stored on that same object (directly or indirectly through an operation/request), you create a circular reference: self → block → self. **Core principle** 90% of block memory leaks stem from missing or incorrectly applied weak-strong patterns, not genuine Apple framework bugs.
+When a block captures `self` and is stored on that same object (directly or indirectly through an operation/request), you create a circular reference: self → block → self. **Core principle** Suspect a missing or incorrectly applied weak-strong pattern before you suspect an Apple framework bug.
 
 ## Red Flags — Suspect Block Retain Cycle
 
@@ -243,8 +243,6 @@ __weak typeof(self) weakSelf = self;
 
 When nesting blocks, extract simple values first, then pass them to the inner block. This avoids creating an indirect capture of self through property access.
 
-**Time cost** 30 seconds per block
-
 ---
 
 ### Pattern 2: Hidden self in Macros
@@ -286,8 +284,6 @@ The NSAssert capture exists only where assertions are compiled in: `NS_BLOCK_ASS
 2. Mark them: `[self method]`, `self.property`, `self->ivar`, `_ivar`
 3. Check for `NSAssert` / `NSParameterAssert` calls, which capture self with no `self` in sight
 4. Replace with strongSelf (and `NSCAssert` / `NSCParameterAssert`)
-
-**Time cost** 1 minute per block to audit
 
 ---
 
@@ -371,8 +367,6 @@ __weak typeof(self) weakSelf = self;
     }
 }];
 ```
-
-**Time cost** 1 minute per nesting level
 
 ---
 
@@ -460,8 +454,6 @@ if (strongSelf) {
 }
 ```
 
-**Time cost** 10 seconds per block to verify guard is correct
-
 ---
 
 ## Quick Reference Table
@@ -477,12 +469,12 @@ if (strongSelf) {
 
 ---
 
-## When You're Stuck After 30 Minutes
+## When You're Stuck
 
-If you've spent >30 minutes and the leak still exists:
+If the first matching pattern didn't fix the leak:
 
 #### STOP. You either
-1. Skipped a mandatory diagnostic step (most common)
+1. Skipped a mandatory diagnostic step (check this first)
 2. Didn't apply weak-strong to ALL blocks (nested blocks missed)
 3. Have hidden self reference (NSAssert, NSParameterAssert, bare `_ivar`)
 4. Applied pattern but mixed in direct `self` references
@@ -508,19 +500,11 @@ If you've spent >30 minutes and the leak still exists:
 - Use Instruments > Leaks instrument to identify the actual cycle
 - Profile for 2-3 minutes: open screen, close screen, repeat 5 times
 - Look at "Leaks" panel—it shows exactly what's not being released
-- Time cost: 15-30 minutes to identify the real culprit
 
 #### If you identify it's NOT a block leak
 - Do not rationalize: "Maybe blocks are fine, I'll ship anyway"
 - Find the actual cycle (could be delegate, timer, property observer, notification)
 - Fix the real issue, not a false positive
-
-#### Time cost transparency
-- Pattern 1: 30 seconds per block
-- Pattern 2: 1 minute per block (audit for hidden self)
-- Pattern 3: 1 minute per nesting level
-- Nested diagnostics if stuck: 15-30 minutes
-- Total for straightforward leak: 5-10 minutes
 
 ---
 
@@ -570,22 +554,21 @@ If you've spent >30 minutes and the leak still exists:
 
 ## Real-World Impact
 
-**Before** Block memory leak debugging 2-3 hours per issue
+**Before** Guessing at a block memory leak
 - Run Allocations, not sure what to look at
 - Search everywhere, no clear diagnostic path
 - Try random fixes, hope one works
 - Ship anyway after sunk cost fallacy
-- Customer reports crashes or slowdown
 
-**After** 5-10 minutes with systematic diagnosis
+**After** Systematic diagnosis
 - Run Allocations, confirm memory not returning to baseline
 - Memory Graph shows exactly what's retained
 - Find all blocks capturing self with global search
-- Apply weak-strong pattern (30 seconds per block)
+- Apply weak-strong pattern
 - Test in Instruments, memory returns to baseline
 - Done
 
-**Key insight** Block retain cycles are 100% preventable with weak-strong pattern. There are no "special cases" where strong self is acceptable in a block that self retains, directly or transitively; a block self never retains (called inline, or handed to `dispatch_async`) cannot form a cycle.
+**Key insight** Block retain cycles are preventable with the weak-strong pattern. There are no "special cases" where strong self is acceptable in a block that self retains, directly or transitively; a block self never retains (called inline, or handed to `dispatch_async`) cannot form a cycle.
 
 ---
 

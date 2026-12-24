@@ -7,7 +7,7 @@
 
 ## Core Philosophy
 
-> "Now Playing eligibility requires THREE things working together: AVAudioSession activation, remote command handlers, and metadata publishing. Missing ANY of these silently breaks the entire system. Most Now Playing issues stem from incorrect activation order or missing command handlers, not API bugs."
+Now Playing eligibility requires THREE things working together: AVAudioSession activation, remote command handlers, and metadata publishing. Missing ANY of these silently breaks the entire system. Check activation order and command handlers before you suspect an API bug.
 
 **Key Insight from WWDC 2022/110338**: Apps must meet two system heuristics:
 1. Register handlers for at least one remote command

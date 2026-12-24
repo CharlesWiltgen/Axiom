@@ -130,7 +130,7 @@ A long-running reader can prevent checkpoints from making progress. If you see W
 
 Don't switch to `journal_mode = DELETE` for a bulk load. That advice predates SQLite 3.11.0 (2016), since when "WAL mode works as efficiently with large transactions as does rollback mode" (sqlite.org/wal). The cost that remains is disk: the WAL can't be checkpointed mid-transaction, so it grows in proportion to the transaction. Split a very large import into several transactions to bound it.
 
-## 4 — `PRAGMA optimize` workflow (biggest cheap win) [load-bearing]
+## 4 — `PRAGMA optimize` workflow [load-bearing]
 
 > "Applications that use long-lived database connections should run "PRAGMA optimize=0x10002;" when the connection is first opened, and then also run "PRAGMA optimize;" periodically, perhaps once per day, or more if the database is evolving rapidly." — sqlite.org/lang_analyze
 

@@ -1,8 +1,6 @@
 
 # MusicKit Integration (Apple Music)
 
-**Time cost**: 5-10 minutes
-
 **Scope**: playback, authorization, subscription, and Now Playing publishing. For *reading the user's library* — enumerating songs and playlists, library identity, `PlayParameters` availability, sync — see `skills/music-library.md`. Do not walk the library with the patterns here; on a large library, a bulk MusicKit property read left every later MusicKit request unanswered for the rest of the run.
 
 **Platforms**: `ApplicationMusicPlayer` is not on watchOS, `SystemMusicPlayer` is not on watchOS or macOS, and the subscription offer sheet is iOS, iPadOS, Mac Catalyst and macOS only.

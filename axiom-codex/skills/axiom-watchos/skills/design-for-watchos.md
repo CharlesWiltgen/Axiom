@@ -114,7 +114,7 @@ The toolbar is the only durable place to put buttons that survive scrolling. Pla
 | Placement | Capacity | Behavior |
 |---|---|---|
 | `.topBarLeading` | 1 button | System may auto-insert back/list icon; place your own only when that slot is free |
-| `.topBarTrailing` | 1 button | Most common placement for a single action |
+| `.topBarTrailing` | 1 button | Use it for a single action |
 | `.bottomBar` | Up to 3 buttons | Make the center button prominent with `.controlSize(.large)` + a capsule tint for a primary action |
 | `.primaryAction` | 1 button | Inline in scrolling view; hidden until user scrolls up; re-discovery is free |
 

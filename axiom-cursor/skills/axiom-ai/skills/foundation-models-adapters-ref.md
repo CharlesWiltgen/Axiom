@@ -185,7 +185,7 @@ The toolkit trains **rank-32 LoRA adapters** against Apple's frozen on-device 3B
 
 Target modules (per Apple's 2024 tech report): attention `W_q`, `W_v`, `W_k`, `W_o`, plus feed-forward and projection layers. The toolkit does not expose per-module rank tuning; rank 32 is fixed.
 
-**Trainable parameter count**: ~0.1% of base-model parameters, which is why the resulting adapter pack is ~160 MB rather than the multi-gigabyte size of full fine-tuning.
+**Trainable parameters**: only the low-rank `A` and `B` matrices, which is why the resulting adapter pack is ~160 MB rather than the multi-gigabyte size of full fine-tuning.
 
 ### Checkpoint discipline
 

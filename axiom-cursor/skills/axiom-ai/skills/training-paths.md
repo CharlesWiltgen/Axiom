@@ -1,6 +1,6 @@
 # ML Training Paths — Which One Applies
 
-When a developer says "I need to train / fine-tune / personalize a model," six distinct paths exist, and they are constantly conflated. Each has a different output file, a different runtime, and a different maintenance contract. Picking the wrong one wastes weeks — most often by building an MLX or `.mlpackage` pipeline and discovering at the end that the output **cannot be loaded** where it's needed.
+When a developer says "I need to train / fine-tune / personalize a model," six distinct paths exist, and they are constantly conflated. Each has a different output file, a different runtime, and a different maintenance contract. Pick the wrong one, such as an MLX or `.mlpackage` pipeline, and you can discover at the end that the output **cannot be loaded** where it's needed.
 
 This is the disambiguation entry point. Once you know which path you're on, the detailed file owns the how-to.
 
@@ -21,13 +21,13 @@ This is the disambiguation entry point. Once you know which path you're on, the 
 | **MLX LM** (`mlx_lm.lora`) | Open-source LLMs on Apple Silicon | `adapters.safetensors` — **NOT loadable as a Foundation Models adapter** | MLX (Python, or MLX Swift in an iOS/macOS app; in the 27 cycle, `MLXLanguageModel` can put an MLX model behind a `LanguageModelSession`), or another runtime once fused (`mlx_lm.fuse --export-gguf`); never as an adapter on Apple's system model | Research, fine-tuning experimentation, running an open model yourself | External — adjacent tool, outside Axiom |
 | **Server LLM fine-tune** | A cloud-hosted model | Cloud artifact | API call | Vendor-specific cloud LLM customization | `axiom-networking` for the API integration |
 
-## The three disambiguations that cost weeks
+## The three mistakes to rule out first
 
 **Before any of these: the adapter path is 26-cycle only.** `SystemLanguageModel.Adapter` is `deprecated: 26.4, obsoleted: 27.0` and `SystemLanguageModel(adapter:)` is `obsoleted: 27.0`, so they don't compile on a 27.0 deployment target (`'Adapter' is unavailable in iOS`), and the 27 SDK has no replacement. With a 27 target, work Approach Triage rungs 1-4 or a custom provider (`foundation-models-adapters.md`).
 
 1. **MLX LM output is not a Foundation Models adapter.** `mlx_lm.lora` writes `adapters.safetensors`; Apple's Foundation Models load only `.fmadapter` packages (produced by Apple's adapter toolkit, gated by the `com.apple.developer.foundation-model-adapter` entitlement). MLX is a separate training/inference framework — its `.safetensors` **cannot** be passed to `SystemLanguageModel(adapter:)`. It runs on MLX (in the 27 cycle, `MLXLanguageModel` can back a `LanguageModelSession` with that open model) or, once fused, on other runtimes — never as an adapter on Apple's on-device model. "Apple has MLX *and* Apple has Foundation Models adapters" does not make them interchangeable. If your goal is shipping behavior into the on-device LLM, MLX is the wrong toolchain.
 
-2. **`MLUpdateTask` is NN-spec only** (plus k-nearest-neighbors classifiers). It does **not** work with ML Program (`.mlpackage`) models — which is what modern PyTorch/TF conversion produces. If your personalization pipeline starts from a `coremltools.convert` `.mlpackage`, `MLUpdateTask` will never apply to it. Developers routinely discover this after building most of the pipeline. Decide the format *before* you build — see `coreml-training.md`.
+2. **`MLUpdateTask` is NN-spec only** (plus k-nearest-neighbors classifiers). It does **not** work with ML Program (`.mlpackage`) models — which is what modern PyTorch/TF conversion produces. If your personalization pipeline starts from a `coremltools.convert` `.mlpackage`, `MLUpdateTask` will never apply to it. Decide the format *before* you build — see `coreml-training.md`.
 
 3. **FM adapters pin to a base-model version; the others don't.** A `.fmadapter` is compatible only with the on-device system model it was trained against. Toolkit 26.0.0 is Apple's last, not compatible with 27, so there is no retrain path: train one adapter with it, ship it via Background Assets, and back it with a base-model fallback or a feature refusal wherever it doesn't load, including every device on 27 or later. Core ML / Create ML / MLX models carry no such pin — they run until you replace them. The maintenance contracts are materially different: the adapter is a feature with an end date (`foundation-models-adapters.md`).
 

@@ -1011,7 +1011,7 @@ let schema = try GenerationSchema(
    - Doesn't learn what went wrong
 
 2. **"Roll back to previous version"**
-   - Loses weeks of work
+   - Loses the work in that release
    - Doesn't fix root cause
    - Users still angry
 

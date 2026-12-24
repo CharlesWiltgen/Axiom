@@ -1049,7 +1049,7 @@ let albumTitle = track.album?.title
 ```
 
 #### Use faulting strategically
-- ✅ Good when you access relationships in only 10-20% of cases
+- ✅ Good when most reads never touch the relationship
 - ✅ Good for large relationship graphs you partially use
 - ❌ Bad when you access relationships in loops → load the related objects first (see above)
 

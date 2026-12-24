@@ -62,7 +62,7 @@ When developers say "I need to train / fine-tune / personalize a model," five di
 - `MLUpdateTask` is **NN-spec only** (plus k-nearest-neighbors classifiers) — does not support ML Program (`.mlpackage`) models from modern PyTorch / TensorFlow conversion. This is the main reason it's rarely used in new projects.
 - FM custom adapters are pinned to one base-model version, which only some OS updates change (26.0–26.3 share one). One adapter does NOT serve every device in your install base — see the Approach Triage section in `skills/foundation-models.md` for the deflection ladder.
 
-For the full "which path applies to me?" disambiguation (decision tree, the three week-costing mistakes, per-path routing) → `skills/training-paths.md`.
+For the full "which path applies to me?" disambiguation (decision tree, the three mistakes to rule out first, per-path routing) → `skills/training-paths.md`.
 
 ## Cross-Domain Routing
 

@@ -37,7 +37,7 @@ let seSignature = try seKey.signature(for: data)
 
 | Algorithm | Type | Output Size | Use |
 |-----------|------|-------------|-----|
-| SHA256 | SHA256 | 32 bytes | General purpose, most common |
+| SHA256 | SHA256 | 32 bytes | General purpose |
 | SHA384 | SHA384 | 48 bytes | TLS, certificate chains |
 | SHA512 | SHA512 | 64 bytes | High-security contexts |
 | SHA3_256 | SHA3_256 | 32 bytes | NIST post-quantum companion |

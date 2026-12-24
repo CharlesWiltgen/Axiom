@@ -406,7 +406,7 @@ context.automaticallyMergesChangesFromParent = true
 
 **Risk**: A reset simulator starts from an empty store, so the old→new migration never runs. Real devices keep the existing store, and it fails to load on a mismatch the migration can't bridge.
 
-**Response**: "MANDATORY: Test on real device with real data. 15 minutes now prevents production crash."
+**Response**: "MANDATORY: Test on real device with real data. An empty simulator store never runs the migration, so it can't show us this crash."
 
 ## tvOS
 

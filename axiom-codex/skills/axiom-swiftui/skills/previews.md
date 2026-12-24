@@ -16,7 +16,7 @@ The hard problem with SwiftUI previews is not the API — it's **discipline**. A
 Real questions this skill is designed to answer:
 
 #### 1. "My previews take 30 seconds to load and I'm losing my mind"
-→ Five performance rules below. Rule 1 (Swift Package isolation) is the single biggest win; Rule 4 (auto-refresh off) is free.
+→ Five performance rules below. Rule 1 (Swift Package isolation) stops the whole app from building for each preview; Rule 4 (auto-refresh off) is free.
 
 #### 2. "How do I preview a view that takes an `@Environment(AppModel.self)`?"
 → Environment setup patterns. For expensive shared state across many previews, use `PreviewModifier` + `makeSharedContext()`.
@@ -96,9 +96,9 @@ struct ProductDetailView: View {
 
 ## The Five Performance Rules
 
-Slow previews are a tax on every iteration of every view, paid dozens of times a day. Loss framing: a 20-second preview compile that you hit 40 times a day costs **13 minutes daily**, ~**55 hours/year** per developer. The rules below are how heavy preview users (per community signal from r/SwiftUI/1ta4qq5, May 2026) survive.
+Slow previews are a tax on every iteration of every view. The rules below are how heavy preview users (per community signal from r/SwiftUI/1ta4qq5, May 2026) survive.
 
-### Rule 1: Isolate UI in a Swift Package — Single Biggest Win
+### Rule 1: Isolate UI in a Swift Package
 
 A preview runs inside an executable, and Previews takes it from the **active scheme**: the first app there that depends on your view's target. If that is your app (with every dependency — Firebase, SDK frameworks, server clients, Swift macros from third-party packages, the whole graph), all of it has to build before the preview can run.
 
@@ -166,7 +166,7 @@ Auto-refresh is great for 50-line views. It's a performance fire for 500-line vi
 
 **Fix**: `Editor → Canvas → Automatically Refresh Canvas` → OFF. Trigger manual refresh with **⌥⌘P** (Option-Command-P) when you actually want to see the change.
 
-This is free, takes 5 seconds to toggle, and saves minutes of compile thrashing on every large view.
+This is free, and it stops the rebuilds you didn't ask for on every large view.
 
 ### Rule 5: Skip Analytics / Network SDK Init in Preview Builds
 
@@ -396,12 +396,12 @@ Previews are not always the right tool. Recognize the boundary:
 
 **The danger**: You give up the tightest design loop SwiftUI offers. Without previews, variant audits stop happening — you ship broken Dynamic Type and RTL. Designer review cycles get longer.
 
-**What to do instead** (90-minute investment, lifetime payoff):
-1. Apply Rule 4 first (Disable auto-refresh — 30 seconds)
-2. Apply Rule 5 (Guard SDK init — 10 minutes, often the actual culprit for "previews take forever")
-3. Apply Rule 1 (Extract a Swift Package and preview with its scheme — 60–90 minutes one-time)
+**What to do instead**:
+1. Apply Rule 4 first (Disable auto-refresh)
+2. Apply Rule 5 (Guard SDK init — a cheap thing to rule out when "previews take forever")
+3. Apply Rule 1 (Extract a Swift Package and preview with its scheme — one-time work)
 
-**Time cost**: 90 min one-time vs. losing the preview workflow forever (~55 hours/year/dev at 20 seconds a compile — see The Five Performance Rules above).
+**The trade**: one-time setup work vs. giving up previews and the variant audits they make possible.
 
 **Hot reload is a complement, not a substitute**: `skills/hot-reload.md` tightens *in-app* iteration, but it does not give you the light/dark/Dynamic-Type/RTL variant-audit matrix that previews do. Use both — don't trade one away for the other.
 
@@ -414,8 +414,8 @@ Previews are not always the right tool. Recognize the boundary:
 
 **The danger**: 12 inline previews with duplicated setup means changing your environment object signature breaks 12 places. One big preview means you can't focus on one variant at a time.
 
-**What to do instead** (10 minutes):
-1. If shared expensive setup: extract a `PreviewModifier` (5 min — see Rule 2).
+**What to do instead**:
+1. If shared expensive setup: extract a `PreviewModifier` (see Rule 2).
 2. If a design-system variant matrix: use Variant Mode for color scheme + Dynamic Type, one named `#Preview` per semantic state.
 3. Document `.sample` factories on your models so every preview is a one-liner.
 
@@ -460,7 +460,7 @@ Before considering a component complete:
 - [ ] If shared with other previews, expensive setup uses `PreviewModifier`
 - [ ] For design-system components: light + dark + largest Dynamic Type + RTL previews exist (Variant Mode counts, but it has no RTL variant)
 - [ ] For semantic states: a "states" preview covers default + disabled + loading + error
-- [ ] Preview compiles in <5 seconds in your local environment
+- [ ] Preview compiles in <5 seconds in your local environment (a target, not an Apple figure)
 
 ---
 

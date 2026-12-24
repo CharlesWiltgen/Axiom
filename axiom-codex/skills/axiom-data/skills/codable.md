@@ -622,9 +622,9 @@ print(json)  // See actual structure
 | **Manual JSON string building** | Injection vulnerabilities, escaping bugs, no type safety | Use `JSONEncoder` |
 | **`try?` swallowing DecodingError** | Silent failures, debugging nightmares, data loss | Handle specific error cases |
 | **Optional properties to avoid decode errors** | Runtime crashes, nil checks everywhere, masks structural issues | Fix JSON/model mismatch or use `DecodableWithConfiguration` |
-| **Duplicating partial models** | 2-5 hours maintenance per change, sync issues, fragile | Use bridge types or configuration |
+| **Duplicating partial models** | Every change made in several places, sync issues, fragile | Use bridge types or configuration |
 | **Ignoring date timezone** | Intermittent bugs across regions, data corruption | Always use ISO8601 with timezone or explicit UTC |
-| **`JSONSerialization` for Codable types** | 3x more boilerplate, manual type casting, error-prone | Use `JSONDecoder`/`JSONEncoder` |
+| **`JSONSerialization` for Codable types** | More boilerplate, manual type casting, error-prone | Use `JSONDecoder`/`JSONEncoder` |
 | **No locale on DateFormatter** | Parsing fails in non-US locales | Set `locale = Locale(identifier: "en_US_POSIX")` |
 
 ### Why try? is Dangerous
@@ -661,14 +661,14 @@ do {
 **What Actually Happens**:
 - Silent data loss for that 1%
 - No logs, so you can't debug in production
-- Customer complaints 3 months later
+- You hear about it from customers
 - You've forgotten the context by then
 
 **Discipline Response**:
 
-> "Using `try?` here means we'll lose data silently. Let me spend 5 minutes handling the specific error case. If it's truly rare, I'll log it so we can fix the root cause."
+> "Using `try?` here means we'll lose data silently. Let me handle the specific error case. If it's truly rare, I'll log it so we can fix the root cause."
 
-**5-Minute Fix**:
+**Fix**:
 
 ```swift
 do {
@@ -709,7 +709,7 @@ do {
 
 **Discipline Response**:
 
-> "Intermittent date failures are almost always timezone issues. Let me check whether the formatter pins a timezone."
+> "The same payload giving different times in different regions points to a timezone problem. Let me check whether the formatter pins a timezone."
 
 **Check**:
 
@@ -746,12 +746,12 @@ print(utcFormatter.date(from: "2024-12-14T10:00:00")!)   // 10:00 UTC everywhere
 **What Actually Happens**:
 - Field is actually required for the feature
 - You add `user.email ?? ""` everywhere
-- 3 months later: production crash because `email` was nil
+- Long after the change: production crash because `email` was nil
 - Now you can't remember why it was optional
 
 **Discipline Response**:
 
-> "Making it optional masks the real problem. Let me check if the API is wrong or our model is wrong. This will take 10 minutes."
+> "Making it optional masks the real problem. Let me check if the API is wrong or our model is wrong."
 
 **Investigation**:
 

@@ -261,8 +261,6 @@ final class Note {
 }
 ```
 
-**Time cost** 2 minutes to add the default
-
 ---
 
 ### Pattern 1b: Declare a Relationship Inverse on One Side
@@ -285,8 +283,6 @@ final class Tag {
     init() {}
 }
 ```
-
-**Time cost** 2 minutes
 
 ---
 
@@ -319,8 +315,6 @@ enum MigrationPlan: SchemaMigrationPlan {
     }
 }
 ```
-
-**Time cost** 2 minutes to add missing version
 
 ---
 
@@ -367,8 +361,6 @@ static let migrate = MigrationStage.custom(
     didMigrate: nil
 )
 ```
-
-**Time cost** 5 minutes to move logic to correct closure
 
 ---
 
@@ -440,8 +432,6 @@ import Testing
 }
 ```
 
-**Time cost** 15 minutes to test on real device
-
 ---
 
 ### Pattern 5a: Relationship Prefetching for Slow Migrations
@@ -490,26 +480,24 @@ static let migrate = MigrationStage.custom(
 )
 ```
 
-**Time cost** 3 minutes to add prefetching
-
 ---
 
 ## Quick Reference: Error → Fix Mapping
 
-| Error Message | Root Cause | Fix | Time |
-|--------------|------------|-----|------|
-| 134110 "missing attribute values on mandatory destination attribute" | New non-optional property has no declared default, or an optional became required while rows hold `nil` | Declare the default on the property, or make it optional | 2 min |
-| "Failed to cast model" | New-version model saved in `willMigrate`, or on iOS 26 a fetch of the wrong version's type | Old models in `willMigrate`, new models in `didMigrate` (Pattern 3a) | 5 min |
-| "Expected only Arrays for Relationships - String" (or another type) | Reported for both causes above | Check both | 5 min |
-| `SwiftDataError.unknownSchema`, or 134504 | Version or stage missing from the plan | List every version, with a stage for each step (Pattern 2a) | 2 min |
-| "circular reference resolving attached macro 'Relationship'" | `inverse:` on both sides | Keep `inverse:` on one side | 2 min |
-| "The model used to open the store is incompatible" | Schema version mismatch | Add missing version to `schemas` array | 2 min |
-| "CoreData could not fulfill a fault for ..." | A held object's row was deleted | Stop using the object after its delete is saved; refetch | 5 min |
-| Migration slow with relationships | One fault per object | Add `relationshipKeyPathsForPrefetching` (on iOS 26, see Pattern 5a first) | 3 min |
-| One model's rows all gone, no error | Model missing from the new version's `models` | Include ALL models in `models` array | 2 min |
-| Data lost after migration | Transformation in wrong closure | Move logic from didMigrate to willMigrate | 5 min |
-| Simulator works, device crashes | Untested migration path | Test on real device with real data | 15 min |
-| Relationships nil after migration | Relationship renamed, or inverse key path wrong | Add `originalName:`, or fix the `inverse:` key path | 3 min |
+| Error Message | Root Cause | Fix |
+|--------------|------------|-----|
+| 134110 "missing attribute values on mandatory destination attribute" | New non-optional property has no declared default, or an optional became required while rows hold `nil` | Declare the default on the property, or make it optional |
+| "Failed to cast model" | New-version model saved in `willMigrate`, or on iOS 26 a fetch of the wrong version's type | Old models in `willMigrate`, new models in `didMigrate` (Pattern 3a) |
+| "Expected only Arrays for Relationships - String" (or another type) | Reported for both causes above | Check both |
+| `SwiftDataError.unknownSchema`, or 134504 | Version or stage missing from the plan | List every version, with a stage for each step (Pattern 2a) |
+| "circular reference resolving attached macro 'Relationship'" | `inverse:` on both sides | Keep `inverse:` on one side |
+| "The model used to open the store is incompatible" | Schema version mismatch | Add missing version to `schemas` array |
+| "CoreData could not fulfill a fault for ..." | A held object's row was deleted | Stop using the object after its delete is saved; refetch |
+| Migration slow with relationships | One fault per object | Add `relationshipKeyPathsForPrefetching` (on iOS 26, see Pattern 5a first) |
+| One model's rows all gone, no error | Model missing from the new version's `models` | Include ALL models in `models` array |
+| Data lost after migration | Transformation in wrong closure | Move logic from didMigrate to willMigrate |
+| Simulator works, device crashes | Untested migration path | Test on real device with real data |
+| Relationships nil after migration | Relationship renamed, or inverse key path wrong | Add `originalName:`, or fix the `inverse:` key path |
 
 ---
 
@@ -532,12 +520,12 @@ When migration fails, verify ALL of these:
 
 ---
 
-## When You're Stuck After 30 Minutes
+## When You're Stuck
 
-If you've spent >30 minutes and the migration issue persists:
+If the first matching pattern didn't fix the migration issue:
 
 #### STOP. You either
-1. Skipped mandatory diagnostics (most common)
+1. Skipped mandatory diagnostics (check this first)
 2. Misidentified the actual problem
 3. Applied wrong pattern for your symptom
 4. Haven't tested on real device/real data
@@ -555,18 +543,7 @@ If you've spent >30 minutes and the migration issue persists:
 
 #### If ALL boxes are checked and still broken
 - You need two-stage migration (covered in `skills/swiftdata-migration.md` skill)
-- Time cost: 30-60 minutes for complex type change migration
 - Ask: "What data transformation is actually needed?" and implement two-stage pattern
-
----
-
-## Time Cost Transparency
-
-- Pattern 1 (declared default, one-sided inverse): 2-3 minutes
-- Pattern 2 (schema version): 2-5 minutes
-- Pattern 3 (willMigrate fix): 5-10 minutes
-- Pattern 4 (real device testing): 15-30 minutes
-- Pattern 5 (relationship prefetching): 3-5 minutes
 
 ---
 
@@ -580,9 +557,9 @@ If you've spent >30 minutes and the migration issue persists:
 - Customer trust damaged
 
 **After** Systematic diagnosis
-- Identify problem type with diagnostics (5 min)
-- Apply correct pattern (5-10 min)
-- Test on real device (15-30 min)
+- Identify problem type with diagnostics
+- Apply correct pattern
+- Test on real device
 - Deploy with confidence
 
 **Key insight** Match the exact error text to its cause before changing the schema.

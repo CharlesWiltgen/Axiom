@@ -119,7 +119,7 @@ Simplified routing:
 
 ## Cross-Suite Routing
 
-**Apple Pay vs IAP boundary** (the most common cross-suite question):
+**Apple Pay vs IAP boundary**:
 - Selling physical goods, services, or donations → **stay here** (`skills/apple-pay-vs-iap.md`)
 - Selling digital content, premium app features, subscriptions for digital content → **use axiom-integration** (`skills/in-app-purchases.md`)
 - App was rejected for using the wrong one → `skills/apple-pay-vs-iap.md` then `skills/payments-diag.md`

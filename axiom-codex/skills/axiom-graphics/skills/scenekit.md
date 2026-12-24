@@ -398,13 +398,13 @@ func renderer(_ renderer: SCNSceneRenderer,
 
 ### Anti-Pattern 1: Starting New Projects in SceneKit
 
-**Time cost**: Weeks of rework when you eventually must migrate
+**Cost**: Rework when you eventually must migrate
 
 SceneKit is deprecated. New projects should use RealityKit from the start, even if the learning curve is steeper initially.
 
 ### Anti-Pattern 2: Using .scn Files Without USDZ Conversion
 
-**Time cost**: Hours when migration begins
+**Cost**: Assets that RealityKit can't load when migration begins
 
 `.scn` files are SceneKit-specific and cannot be loaded in RealityKit. Convert early:
 ```bash
@@ -413,25 +413,25 @@ xcrun scntool --convert model.scn --format usdz --output model.usdz
 
 ### Anti-Pattern 3: Deep Shader Modifier Customization
 
-**Time cost**: Complete rewrite during migration
+**Cost**: Rewriting those shaders during migration
 
 SceneKit shader modifiers use a proprietary entry-point system. Heavy investment here has zero portability to RealityKit's `ShaderGraphMaterial`.
 
 ### Anti-Pattern 4: Relying on SCNRenderer for Custom Pipelines
 
-**Time cost**: Architecture redesign during migration
+**Cost**: Architecture redesign during migration
 
 If you need custom render pipelines, build on Metal directly or use `RealityRenderer` (RealityKit's Metal-level API).
 
 ### Anti-Pattern 5: Ignoring Deprecation Warnings
 
-**Time cost**: Surprise breakage when Apple removes APIs
+**Cost**: Surprise breakage if Apple removes APIs
 
 `SceneView` emits no deprecation warning (it carries no `@available` deprecation), but SceneKit is legacy — plan RealityKit migration for new work.
 
 ### Anti-Pattern 6: Creating Hundreds of Nodes in a Loop
 
-**Time cost**: 2-4 hours debugging frame drops, often misdiagnosed as GPU issue
+**Cost**: Frame drops that can look like a GPU problem
 
 ```swift
 // ❌ WRONG: Each SCNNode has overhead (transform, bounding box, hit test)

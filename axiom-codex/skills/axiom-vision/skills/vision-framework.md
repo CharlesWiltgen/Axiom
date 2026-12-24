@@ -219,8 +219,6 @@ func calculateConvexHull(from points: [VNHumanHandPoseObservation.JointName: VNR
 }
 ```
 
-**Cost**: 2-5 hours initial implementation, 30 min ongoing maintenance
-
 ### Pattern 2: VisionKit Simple Subject Lifting
 
 **Use case**: Add system-like subject lifting UI with minimal code.
@@ -244,8 +242,6 @@ overlayView.analysis = try await ImageAnalyzer().analyze(image, orientation: .up
 - ✓ Want system behavior (long-press to select, drag to share)
 - ✓ Don't need custom processing pipeline
 - ✓ Image size within VisionKit limits (out-of-process)
-
-**Cost**: 15 min implementation, 5 min ongoing
 
 ### Pattern 3: Programmatic Subject Access (VisionKit)
 
@@ -278,8 +274,6 @@ if let subject = await interaction.subject(at: tapPoint) {
 }
 ```
 
-**Cost**: 30 min implementation, 10 min ongoing
-
 ### Pattern 4: Vision Instance Mask for Custom Pipeline
 
 **Use case**: HDR preservation, large images, custom compositing.
@@ -305,8 +299,6 @@ filter.setValue(newBackground, forKey: kCIInputBackgroundImageKey)
 
 let compositedImage = filter.outputImage
 ```
-
-**Cost**: 1 hour implementation, 15 min ongoing
 
 ### Pattern 5: Tap-to-Select Instance
 
@@ -344,8 +336,6 @@ labelMask.withUnsafePointer { raw in
     _ = first
 }
 ```
-
-**Cost**: 45 min implementation, 10 min ongoing
 
 ### Pattern 6: Hand Gesture Recognition (Pinch)
 
@@ -390,8 +380,6 @@ if isPinching {
 }
 ```
 
-**Cost**: 2 hours implementation, 20 min ongoing
-
 ### Pattern 7: Separate Multiple People
 
 **Use case**: Apply different effects to each person or count people.
@@ -432,8 +420,6 @@ if faceCount > 4 {
 }
 ```
 
-**Cost**: 1.5 hours implementation, 15 min ongoing
-
 ### Pattern 8: Body Pose for Action Classification
 
 **Use case**: Fitness app that recognizes exercises (jumping jacks, squats, etc.)
@@ -464,8 +450,6 @@ if poseObservations.count == 60 {
     let action = output.label  // "jumping_jacks", "squats", etc.
 }
 ```
-
-**Cost**: 3-4 hours implementation, 1 hour ongoing
 
 **When to use Pattern 8 vs 8b** Use the CreateML classifier (Pattern 8) when you must distinguish *multiple* exercise types or judge nuanced form. To count reps of *one* known movement, you do NOT need a model — Pattern 8b is more reliable, debuggable, and ships today with zero training data.
 
@@ -536,7 +520,7 @@ func kneeAngle(_ obs: VNHumanBodyPoseObservation, imageSize: CGSize,
 
 **Production add-ons** Smooth the angle (EMA or 3-5 sample median) before the counter; calibrate thresholds per user from a 1-2s "stand still" baseline; require a minimum rep duration (~600 ms) to reject bouncing. For real-time video, run detection off the main thread.
 
-**Cost**: ~1 day, no training data, no model.
+**Cost**: no training data, no model.
 
 ### Pattern 9: Text Recognition (OCR)
 
@@ -580,8 +564,6 @@ for observation in observations {
 - Use `automaticallyDetectsLanguage = true` only when language unknown
 - Query `supportedRecognitionLanguages` for current revision
 
-**Cost**: 30 min basic implementation, 2 hours with language handling
-
 ### Pattern 10: Barcode/QR Code Detection
 
 **Use case**: Scan product barcodes, QR codes, healthcare codes.
@@ -609,8 +591,6 @@ for barcode in observations {
 **Performance tip**: Specifying fewer symbologies = faster scanning
 
 **Revisions**: leave `revision` at its default, which is the latest for the SDK you link (`VNDetectBarcodesRequestRevision4`: more symbologies, better accuracy, supplemental payloads, inverted colors; observations may fall outside image bounds). Revisions 1 and 2 are deprecated.
-
-**Cost**: 15 min implementation
 
 ### Pattern 11: DataScannerViewController (Live Scanning)
 
@@ -680,8 +660,6 @@ for await items in scanner.recognizedItems {
 }
 ```
 
-**Cost**: 45 min implementation with custom highlights
-
 ### Pattern 12: Document Scanning with VNDocumentCameraViewController
 
 **Use case**: Scan paper documents with automatic edge detection and perspective correction.
@@ -711,8 +689,6 @@ func documentCameraViewController(_ controller: VNDocumentCameraViewController,
     }
 }
 ```
-
-**Cost**: 30 min implementation
 
 ### Pattern 13: Document Segmentation (Custom Pipeline)
 
@@ -751,8 +727,6 @@ let correctedImage = inputImage
 **VNDetectDocumentSegmentationRequest vs VNDetectRectanglesRequest**:
 - Document: ML-based, trained on documents, handles non-rectangles, returns one document
 - Rectangle: Edge-based, finds any quadrilateral, CPU-only; returns one by default (set `maximumObservations = 0` for all)
-
-**Cost**: 1-2 hours implementation
 
 ### Pattern 14: Structured Document Extraction
 
@@ -795,8 +769,6 @@ for data in allDetectedData {
 - Document → containers (text, tables, lists, barcodes)
 - Table → rows → cells → content
 - Content (a container) → text (transcript, lines, words, detectedData), paragraphs
-
-**Cost**: 1 hour implementation
 
 ### Pattern 15: Real-time Phone Number Scanner
 
@@ -846,8 +818,6 @@ class StringTracker {
 - Use region of interest to improve speed and focus
 - Build evidence over multiple frames (string tracker)
 - Apply domain knowledge (phone number regex)
-
-**Cost**: 2 hours implementation
 
 ## Anti-Patterns
 
@@ -962,14 +932,14 @@ let request = VNDetectHumanBodyPoseRequest()
 
 **Pressure**: "It's working on my iPhone 15 Pro, let's ship it."
 
-**Reality**: Vision blocks UI on older devices. Users on iPhone 12 will experience frozen app.
+**Reality**: A `VN` request handler blocks the thread it runs on. On the main thread the UI freezes until the request finishes, and an older device takes longer.
 
 **Correct action**:
-1. Implement background queue (15 min)
-2. Add loading indicator (10 min)
-3. Test on iPhone 12 or earlier (5 min)
+1. Implement background queue
+2. Add loading indicator
+3. Test on iPhone 12 or earlier
 
-**Push-back template**: "Subject lifting works, but it freezes the UI on older devices. I need 30 minutes to add background processing and prevent 1-star reviews."
+**Push-back template**: "Subject lifting works, but it freezes the UI while it runs, and for longer on older devices. I need to move it off the main thread and test on an older iPhone before we ship."
 
 ### Scenario 2: "Training Our Own Model"
 
@@ -977,14 +947,14 @@ let request = VNDetectHumanBodyPoseRequest()
 
 **Pressure**: "We need perfect bounds, let's train a model."
 
-**Reality**: Training requires labeled dataset (weeks), ongoing maintenance, and still won't generalize to new objects. Built-in Vision APIs + hand pose solve it in 2-5 hours.
+**Reality**: Training requires a labeled dataset and ongoing maintenance, and still won't generalize to new objects. Built-in Vision APIs + hand pose solve it without training.
 
 **Correct action**:
 1. Explain Pattern 1 (combine subject mask + hand pose)
-2. Prototype in 1 hour to demonstrate
-3. Compare against training timeline (weeks vs hours)
+2. Build a small prototype to demonstrate
+3. Compare against what training needs (a labeled dataset, then maintenance)
 
-**Push-back template**: "Training a model takes weeks and only works for specific objects. I can combine Vision APIs to solve this in a few hours and it'll work for any object."
+**Push-back template**: "A trained model needs a labeled dataset and only works for specific objects. I can combine Vision APIs to solve this without training, and it'll work for any object."
 
 ## Checklist
 

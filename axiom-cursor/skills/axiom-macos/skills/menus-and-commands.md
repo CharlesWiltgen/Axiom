@@ -58,7 +58,7 @@ struct MyApp: App {
 }
 ```
 
-**Why this fails**: There's one menu bar but potentially many windows. Commands have no direct reference to any window's state. You must use `@FocusedValue` or `@FocusedBinding` to bridge data from the focused window to the menu bar. This is the single most common mistake iOS developers make when building for macOS.
+**Why this fails**: There's one menu bar but potentially many windows. Commands have no direct reference to any window's state. You must use `@FocusedValue` or `@FocusedBinding` to bridge data from the focused window to the menu bar.
 
 ### 3. Forgetting to publish focusedSceneValue from the view
 

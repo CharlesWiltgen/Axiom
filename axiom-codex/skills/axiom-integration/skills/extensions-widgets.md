@@ -65,8 +65,6 @@
 
 ## Pattern 1: Network Calls in Widget View
 
-**Time cost**: 2-4 hours debugging why widgets are blank or show errors
-
 ### Symptom
 - Widget renders but shows no data
 - No error is logged — the fetch in the view never runs, so the view renders its placeholder (or nothing) and the timeline is produced without the data
@@ -170,8 +168,6 @@ struct Provider: TimelineProvider {
 
 ## Pattern 2: Missing App Groups
 
-**Time cost**: 1-2 hours debugging why widget shows empty/default data
-
 ### Symptom
 - Widget always shows placeholder or default values
 - Changes in main app don't reflect in widget
@@ -218,7 +214,7 @@ print("Shared container: \(containerURL?.path ?? "MISSING")")
 
 ## Pattern 3: Over-Refreshing (Budget Exhaustion)
 
-**Time cost**: Poor user experience, battery drain, widgets stop updating
+**Cost**: Poor user experience, battery drain, widgets stop updating
 
 ### Symptom
 - Widget updates frequently at first, then stops
@@ -262,8 +258,8 @@ func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) ->
 ```
 
 **Guidelines**:
-- 15-60 minute intervals for most widgets
-- 5-15 minutes for time-sensitive data (stocks, sports)
+- Plan on a reload every 15-60 minutes, which is what Apple's typical daily budget works out to
+- For time-sensitive data (stocks, sports), spend reloads while the data changes, such as market hours or a live game, and none while it can't. Only a reload brings a new value, and entries belong at least about 5 minutes apart
 - Use `.atEnd` policy for automatic reload
 - Let system decide optimal refresh based on user engagement
 
@@ -271,7 +267,7 @@ func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) ->
 
 ## Pattern 4: Blocking Main Thread in Controls
 
-**Time cost**: Control Center control unresponsive, poor UX
+**Cost**: Control Center control unresponsive, poor UX
 
 ### Symptom
 - Tapping control in Control Center shows spinner for seconds
@@ -331,8 +327,6 @@ struct ThermostatControl: ControlWidget {
 ---
 
 ## Pattern 5: Widget Not Appearing in Gallery
-
-**Time cost**: 30 minutes debugging invisible widget
 
 ### Symptom
 - Widget builds successfully
@@ -496,7 +490,7 @@ Before debugging any widget or extension issue, complete this checklist:
 
 ### MANDATORY Systematic Fix
 
-#### Step 1: Verify App Groups (30 min)
+#### Step 1: Verify App Groups
 
 ```swift
 // Add logging to BOTH app and widget (print shows only while Xcode is attached; use Logger for production builds)
@@ -576,10 +570,6 @@ Timeline: Hotfix submitted to App Review (typically 90% of submissions reviewed 
 
 Workaround for users: Force-quit app and relaunch (triggers widget refresh)
 ```
-
-### Time Saved
-- **Without systematic fix**: 4-8 hours of trial-and-error, multiple resubmissions
-- **With this process**: 1-2 hours to identify, fix, and verify
 
 ---
 
@@ -711,7 +701,7 @@ Before shipping widgets:
 
 ---
 
-**Remember**: Widgets are NOT mini apps. They're glanceable snapshots rendered by the system. Extensions run in sandboxed environments with strict resource limits. Follow the patterns in this skill to avoid the most common pitfalls.
+**Remember**: Widgets are NOT mini apps. They're glanceable snapshots rendered by the system. Extensions run in sandboxed environments with strict resource limits. Follow the patterns in this skill to avoid the failure modes above.
 
 ---
 

@@ -487,7 +487,7 @@ sysdiagnose includes a stackshot (`stacks-*.ips`): per-thread backtraces of ever
 3. Retrieve: Settings > Privacy & Security > Analytics & Improvements > Analytics Data > `sysdiagnose_….tar.gz` — share via AirDrop
 4. Stackshot frames are unsymbolicated (program-counter offsets) — symbolicate against the app and framework dSYMs
 
-A sysdiagnose captured after the app recovers or relaunches shows nothing useful about the hang — the most common reason "sysdiagnose has no stacks for my process".
+A sysdiagnose captured after the app recovers or relaunches shows nothing useful about the hang — check the capture timing first when "sysdiagnose has no stacks for my process".
 
 ### Analytics Data .ips reports
 

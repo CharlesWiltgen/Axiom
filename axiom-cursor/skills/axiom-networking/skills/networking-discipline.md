@@ -55,7 +55,7 @@ var hints = addrinfo(...)
 getaddrinfo("example.com", "443", &hints, &results)
 // Now manually try each address...
 ```
-**Why this fails** You reimplement 10+ years of Apple's connection logic poorly. Misses IPv4/IPv6 racing, proxy evaluation, VPN detection.
+**Why this fails** You reimplement Apple's connection logic poorly. Misses IPv4/IPv6 racing, proxy evaluation, VPN detection.
 
 #### 4. Hardcoded IP addresses instead of hostnames
 ```swift
@@ -504,7 +504,7 @@ public func receiveWithCoder() async throws {
 ```
 
 #### Supported formats
-- `.json` — JSON encoding (most common, human-readable)
+- `.json` — JSON encoding (human-readable)
 - `.propertyList` — Property list encoding (smaller, faster)
 
 #### When to use

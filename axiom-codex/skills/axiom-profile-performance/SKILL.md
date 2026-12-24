@@ -114,7 +114,7 @@ For data `analyze` doesn't parse (Swift Tasks/Actors, the SwiftUI template's hit
 | `not_exportable` | schema absent from the export; the GUI may still show it | "not measurable headlessly" — suggest opening in Instruments |
 | `not_present` | the instrument wasn't in the recording | "not measured" — re-record with the right preset. **Never** call this clean |
 
-**If any family is `not_present` or `not_exportable`, name it explicitly in the report — do not omit it, and do not present the results as a complete clean bill of health.** A family you didn't measure is the single most common way a profiling report lies.
+**If any family is `not_present` or `not_exportable`, name it explicitly in the report — do not omit it, and do not present the results as a complete clean bill of health.** A report that stays silent about a family it didn't measure reads as a clean result.
 
 ### 4. Report
 

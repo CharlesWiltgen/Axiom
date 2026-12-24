@@ -361,9 +361,9 @@ layer.add(springAnim, forKey: "slide")
 | Spring cut off or endless | `duration` = `settlingDuration`? Damping a ratio? | `init(perceptualDuration:bounce:)` + `settlingDuration` |
 | Weak self in handler | Completion captured correctly? | Always use `[weak self]` in completion |
 
-## When You're Stuck After 30 Minutes
+## When You're Stuck
 
-If you've spent >30 minutes and the animation is still broken:
+If the first matching pattern didn't fix the animation:
 
 #### STOP. You either
 1. Skipped a mandatory step

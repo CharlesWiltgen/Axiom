@@ -69,7 +69,7 @@ digraph edd {
 
 **Why it fails**: Five good results tell you nothing about the five hundred that fail. It produces no number, no dataset, and no gate, so the next prompt tweak or model release silently undoes your work and you learn about it from App Store reviews.
 
-**Instead**: Whatever you were about to eyeball, write down as 10–20 samples with expected values. That's your golden set and it's an afternoon of work.
+**Instead**: Whatever you were about to eyeball, write down as 10–20 samples with expected values. That's your golden set.
 
 ### ❌ Trusting a model judge you haven't calibrated
 
@@ -461,7 +461,7 @@ The checklist below is what a mature suite looks like, and read as a to-do list 
 4. **Add a distribution metric beside every range check.** One extra `.scoring()` line; it's what catches a model that satisfies the range degenerately.
 5. **Write down the thresholds before you tune anything**, and gate them. The moment you start tweaking, an un-named threshold drifts down to meet whatever you got.
 
-That is one long afternoon and it is the difference between shipping with a number and shipping with a hunch.
+That short list is the difference between shipping with a number and shipping with a hunch.
 
 **Cut, in this order, if you fall behind**: synthetic dataset expansion (it's week three — stabilize evaluators first); extra judge dimensions; **the judge entirely** if kappa won't converge (and say out loud that the subjective dimension is unmeasured); the holdout — but only if you did fewer than two tuning rounds, since with one round there is little to overfit *to*.
 
@@ -479,7 +479,7 @@ That is one long afternoon and it is the difference between shipping with a numb
 
 **Correct action**: Turn the prompts already tried by hand into `ModelSample`s with expected values (10–20 is a real golden set). Add the two or three checks you were *implicitly* making while eyeballing — right number of items? no duplicates? correct category? — as `Evaluator`s. Gate the mean at the level you're already tolerating.
 
-**Push-back template**: "The examples we've been testing by hand are the dataset — I'll spend the afternoon encoding them plus the checks we're already doing in our heads. We ship with a number instead of a hunch, and it re-runs on every prompt change and every OS update for free."
+**Push-back template**: "The examples we've been testing by hand are the dataset — I'll encode them, plus the checks we're already doing in our heads. Then we ship with a number instead of a hunch, and it re-runs on every prompt change and every OS update for free."
 
 ### Scenario: "The judge agreed with me on the ten I checked — good enough"
 

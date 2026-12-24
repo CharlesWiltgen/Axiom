@@ -16,8 +16,6 @@ Use this skill when:
 
 ## Mandatory First Step: Enable Metal Validation
 
-**Time cost**: 30 seconds setup vs hours of blind debugging
-
 Before ANY debugging, enable Metal validation:
 
 ```
@@ -28,7 +26,7 @@ Xcode → Edit Scheme → Run → Options
   GPU Frame Capture: Automatically (the default when the target links Metal)
 ```
 
-Most Metal bugs produce clear validation errors. If you're debugging without validation enabled, **stop and enable it first**.
+Validation names API misuse and shader faults, such as out-of-bounds access, that otherwise show up as a black or corrupted frame or a GPU crash. If you're debugging without validation enabled, **stop and enable it first**.
 
 ## Symptom 1: Black Screen
 
@@ -112,8 +110,6 @@ encoder.setFragmentTexture(texture, index: 0)
 encoder.drawPrimitives(...)
 ```
 
-**Time cost**: GPU Frame Capture diagnosis: 5-10 min. Guessing without tools: 1-4 hours.
-
 ## Symptom 2: Shader Compilation Errors
 
 ### Decision Tree
@@ -181,8 +177,6 @@ float invSqrt = inversesqrt(x);
 // MSL — rsqrt
 float invSqrt = rsqrt(x);
 ```
-
-**Time cost**: With conversion table: 2-5 min per shader. Without: 15-30 min per shader.
 
 ## Symptom 3: Wrong Colors or Coordinates
 
@@ -274,8 +268,6 @@ encoder.setCullMode(.back)
 
 A texture/UV flip does NOT change winding — only a geometry flip does. This is why fixing the upside-down image at the texture layer avoids the winding problem entirely.
 
-**Time cost**: With GPU Frame Capture texture inspection: 5-10 min. Double-flip / winding guessing: 1-2 hours.
-
 ## Symptom 4: Performance Regression
 
 ### Decision Tree
@@ -360,11 +352,9 @@ class TripleBufferedRenderer {
 }
 ```
 
-**Time cost**: Metal System Trace diagnosis: 15-30 min. Guessing: hours.
-
 ## Symptom 5: Camera or Video Texture Interop
 
-Porting camera/video drove your original GL-ES code if you used `CVOpenGLESTextureCache` to wrap `CVPixelBuffer` frames. Metal's equivalent is `CVMetalTextureCache`. This is the most common GL-ES → Metal migration driver and has no GLKView/MTKView shortcut — the cache APIs map one-to-one but the YUV and lifetime rules trip everyone.
+Porting camera/video drove your original GL-ES code if you used `CVOpenGLESTextureCache` to wrap `CVPixelBuffer` frames. Metal's equivalent is `CVMetalTextureCache`. It has no GLKView/MTKView shortcut — the cache APIs map one-to-one, but the YUV and lifetime rules need care.
 
 ### API Mapping
 
@@ -462,7 +452,7 @@ commandBuffer.commit()
 
 Call `CVMetalTextureCacheFlush(cache, 0)` periodically — once per frame after committing is a common cadence. The header says the call "must be made periodically" for the cache's housekeeping; textures also age out after one second by default (`kCVMetalTextureCacheMaximumTextureAgeKey`), and flushing forces that eviction.
 
-**Time cost**: Lifetime/format bugs here look like intermittent corruption — 1-3 hours of guessing vs minutes once you know the two-plane + retain rules.
+Lifetime and format bugs here look like intermittent corruption, so check the two-plane and retain rules first.
 
 ## Symptom 6: Crashes During GPU Work
 
@@ -578,8 +568,8 @@ Most validation messages include:
 
 When something doesn't work:
 
-- [ ] **Metal validation enabled?** (Most bugs produce validation errors)
-- [ ] **GPU Frame Capture available?** (Visual debugging is fastest)
+- [ ] **Metal validation enabled?** (It names API misuse and shader faults)
+- [ ] **GPU Frame Capture available?** (Shows what each pass drew)
 - [ ] **Console error messages?** (Read them fully)
 - [ ] **Resources bound?** (Metal requires explicit binding)
 - [ ] **Coordinates correct?** (Y-flip ONCE, NDC Z [0,1], winding after flip)

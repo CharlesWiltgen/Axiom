@@ -115,7 +115,7 @@ MyView: (no output)
 
 ## View Not Updating Decision Tree
 
-The most common frustration: you changed @State but the view didn't redraw. The root cause is usually one of these five.
+You changed @State but the view didn't redraw. The root cause is usually one of these five.
 
 ### Step 1: Can You Reproduce in a Minimal Preview?
 
@@ -1139,7 +1139,7 @@ Button("Done") {
 }
 ```
 
-**Why this works**: `tasks[index].isComplete.toggle()` goes through the `@State` array's setter, so the List row is invalidated, while the copy in the ❌ never reaches it. The direct `task.isComplete.toggle()` that most people reach for first does not compile either — the `ForEach` closure parameter is a `let`, so the compiler rejects it with `cannot use mutating member on immutable value: 'task' is a 'let' constant`.
+**Why this works**: `tasks[index].isComplete.toggle()` goes through the `@State` array's setter, so the List row is invalidated, while the copy in the ❌ never reaches it. The direct `task.isComplete.toggle()` does not compile either — the `ForEach` closure parameter is a `let`, so the compiler rejects it with `cannot use mutating member on immutable value: 'task' is a 'let' constant`.
 
 ---
 

@@ -89,7 +89,7 @@ Categories that are *usually* legitimate but *often* blocked by the default guar
 You cannot author a custom guardrail, so your safety work is **evaluation**, not configuration. Before shipping a permissive-mode feature:
 
 1. **Build a red-team prompt set** covering your real use cases plus deliberate stress: nonsensical input, sensitive content, controversial topics, vague/ambiguous input, and prompt-injection attempts.
-2. **Test the unhappy path** — most teams only test prompts they hope work. Measure what the feature does on the prompts you fear.
+2. **Test the unhappy path** — prompts you hope will work prove little. Measure what the feature does on the prompts you fear.
 3. **Compare default vs permissive** on the same set: what does permissive newly allow, and is each newly-allowed case acceptable for your feature?
 4. **Cover your locales** — guardrail behavior varies by language; an English-only safety eval ships unmeasured behavior in other locales (see `axiom-ai (skills/foundation-models-adapters.md)` Pattern 2 locale grouping).
 5. **Re-run on every model or prompt change.** The base model updates with the OS; a permissive choice that was safe at 26.0 must be re-validated.

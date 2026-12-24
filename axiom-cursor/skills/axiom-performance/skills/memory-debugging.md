@@ -7,7 +7,7 @@ The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not exec
 
 ## Overview
 
-Memory issues manifest as crashes after prolonged use. **Core principle** 90% of memory leaks follow 3 patterns (retain cycles, timer/observer leaks, collection growth). Diagnose systematically with Instruments, never guess.
+Memory issues manifest as crashes after prolonged use. **Core principle** Check three patterns first: retain cycles, timer/observer leaks, collection growth. Diagnose systematically with Instruments, never guess.
 
 ## Example Prompts
 
@@ -39,7 +39,7 @@ Memory issues manifest as crashes after prolonged use. **Core principle** 90% of
 
 **What this tells you**: Flat = not a leak. Linear growth = classic leak. Spike then flat = normal cache. Spikes stacking = compound leak.
 
-**Why diagnostics first**: Finding leak with Instruments: 5-15 min. Guessing: 45+ min.
+**Why diagnostics first**: Instruments and the Memory Graph Debugger show which object leaks and what holds it. Guessing changes code without telling you either.
 
 ## Detecting Leaks — Step by Step
 
@@ -177,7 +177,7 @@ App killed in BACKGROUND? → Jetsam (reduce bg memory)
 
 ## Common Memory Leak Patterns (With Fixes)
 
-### Pattern 1: Timer Leaks (Most Common — 50% of leaks)
+### Pattern 1: Timer Leaks
 
 **Why `[weak self]` alone doesn't fix timer leaks**: The RunLoop retains scheduled timers. `[weak self]` only prevents the closure from retaining `self` — the Timer object itself continues to exist and fire. You must explicitly `invalidate()` to break the RunLoop's retention.
 
@@ -201,7 +201,7 @@ cancellable = Timer.publish(every: 1.0, tolerance: 0.1, on: .main, in: .default)
 
 > For timer crash patterns (EXC_BREAKPOINT (SIGTRAP) on arm64 — `BUG IN CLIENT OF LIBDISPATCH`) and RunLoop mode issues, see `axiom-integration` (skills/timer-patterns.md).
 
-### Pattern 2: Observer/Notification Leaks (25% of leaks)
+### Pattern 2: Observer/Notification Leaks
 
 #### ❌ Leak — block observer whose token is discarded
 ```swift
@@ -223,7 +223,7 @@ NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification
 
 **Alternative**: keep the token `addObserver(forName:object:queue:using:)` returns, use `[weak self]` in the block, and pass the token to `NotificationCenter.default.removeObserver(_:)` in teardown. `removeObserver(self)` does not remove block observers.
 
-### Pattern 3: Closure Capture Leaks (15% of leaks)
+### Pattern 3: Closure Capture Leaks
 
 #### ❌ Leak — Closure in array captures self
 ```swift
@@ -336,23 +336,23 @@ DispatchQueue.main.async { [weak self] in
 
 ## Systematic Debugging Workflow
 
-### Phase 1: Confirm Leak (5 min)
+### Phase 1: Confirm Leak
 
 Profile with the Allocations template, repeat action 10 times. Flat = not a leak (stop). Steady climb = leak (continue).
 
-### Phase 2: Locate Leak (10-15 min)
+### Phase 2: Locate Leak
 
 Memory Graph Debugger → purple/red circles → click → read retain cycle chain.
 
-Common locations: Timers (50%), Notifications/KVO (25%), Closures in collections (15%), Delegate cycles (10%).
+Common locations: Timers, Notifications/KVO, Closures in collections, Delegate cycles.
 
-### Phase 3: Fix and Verify (5 min)
+### Phase 3: Fix and Verify
 
 Apply fix from patterns above. Add `deinit { print("✅ deallocated") }`. Run Instruments again — memory should stay flat.
 
 ### Compound Leaks
 
-Real apps often have 2-3 leaks stacking. Fix the largest first, re-run Instruments, repeat until flat.
+An app can have several leaks stacking. Fix the largest first, re-run Instruments, repeat until flat.
 
 ## Non-Reproducible / Intermittent Leaks
 
@@ -465,20 +465,20 @@ xcrun malloc_history <pid> -allBySize
 ### Quick Diagnosis Workflow
 
 ```bash
-# 1. Is there a leak? (30 seconds)
+# 1. Is there a leak?
 xcrun leaks MyApp
 
-# 2. What's on the heap? (30 seconds)
+# 2. What's on the heap?
 xcrun heap -s MyApp
 
-# 3. Any duplicate strings wasting memory? (30 seconds)
+# 3. Any duplicate strings wasting memory?
 xcrun stringdups MyApp
 
 # 4. What kind of memory is it? (dirty vs clean regions; a PID works too)
 xcrun vmmap --summary MyApp.memgraph
 ```
 
-**Time cost**: 2 minutes for a full CLI memory check vs 10+ minutes launching Instruments.
+These checks run from the terminal, without opening Instruments.
 
 ### xctrace (Headless Instruments)
 
@@ -490,12 +490,12 @@ xcrun xctrace record --instrument 'Allocations' --attach 'MyApp' --time-limit 30
 xcrun xctrace record --instrument 'Leaks' --attach 'MyApp' --time-limit 30s --output leaks.trace
 ```
 
-## Real-World Impact
+## Example
 
-**Before**: 50+ PlayerViewModel instances with uncleared timers → 50MB → 200MB → Crash (13min)
-**After**: Timer properly invalidated → 50MB stable for hours
+**Before**: `PlayerViewModel` never invalidates its timer → every instance stays in memory → memory climbs until the app is killed
+**After**: Timer properly invalidated → memory stays flat
 
-**Key insight** 90% of leaks come from forgetting to stop timers, observers, or subscriptions. Always clean up in `deinit` or use reactive patterns that auto-cleanup.
+**Key insight** Stop every timer, observer and subscription you start. Always clean up in `deinit` or use reactive patterns that auto-cleanup.
 
 ---
 

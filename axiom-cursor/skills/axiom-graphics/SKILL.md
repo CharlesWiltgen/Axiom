@@ -52,7 +52,6 @@ Use this router when:
 - Shader compilation errors
 - Wrong colors or coordinate systems
 - Performance regressions
-- Time-cost analysis per diagnostic path
 
 ### Rendering Surfaces Under Window Resizing
 

@@ -117,7 +117,7 @@ NotificationCenter.default.addObserver(
 
 **A clean console is not evidence that capture is working.** `AVCaptureSession` reports most runtime failures through `NotificationCenter`, not by throwing. Configure it wrong and you get a thrown error; have it *fail while running* and you get a notification you never registered for. That is why "black preview, no error, everything prints fine" is so hard to diagnose — the error was posted, and nobody was listening.
 
-Register all four before you debug anything else. Two minutes, and it converts silence into a named failure:
+Register all four before you debug anything else. It converts silence into a named failure:
 
 ```swift
 let c = NotificationCenter.default

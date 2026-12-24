@@ -533,7 +533,7 @@ It does **not** replace the proxy above. `Observations.init` takes a synchronous
 
 ## `.task` Modifier Lifecycle
 
-The `.task` modifier is the canonical way to attach async work to a SwiftUI view. Its cancellation timing is the most common source of confusion because it does NOT match what developers usually assume.
+The `.task` modifier is the canonical way to attach async work to a SwiftUI view. Its cancellation timing is easy to get wrong.
 
 ### When `.task` cancels
 
@@ -1511,24 +1511,24 @@ If you hear:
 - ❌ "It's just one view" (views multiply)
 - ❌ "We don't have time for architecture" (costs more later)
 
-### Time Cost Comparison
+### Compare the Options
 
 #### Option A — Put logic in view
 Write the feature, then discover it can only be exercised through the UI. Time goes into attempting to test it, then into manual verification on every later change. Ships with no automated coverage.
 
 #### Option B — Extract logic properly
-A model or ViewModel up front, then the feature, then tests that run without SwiftUI. The extraction is close to free; the tests are the added cost, and they replace the manual verification Option A pays repeatedly.
+A model or ViewModel up front, then the feature, then tests that run without SwiftUI. The extraction and the tests are the added work, and the tests replace the manual verification Option A pays repeatedly.
 
 ### How to Push Back Professionally
 
 **Step 1**: Acknowledge the deadline
-> "I understand Friday is the deadline. Let me show you why proper separation is actually faster."
+> "I understand Friday is the deadline. Let me show you what each option costs us."
 
-**Step 2**: Show the time comparison
-> "Logic in the view can only be checked by hand, every time we touch it. Extracting it costs about half an hour up front and makes the tests possible at all — we come out ahead by the second change."
+**Step 2**: Compare the options
+> "Logic in the view can only be checked by hand, every time we touch it. Extracting it is some extra work up front, and it makes the tests possible at all."
 
 **Step 3**: Offer the compromise
-> "If we're truly out of time, I can extract 80% now and mark the remaining 20% as tech debt with a ticket. But let's not skip extraction entirely."
+> "If we're truly out of time, I can extract the riskiest logic now and mark the rest as tech debt with a ticket. But let's not skip extraction entirely."
 
 **Step 4**: Document if pressured to proceed
 ```swift
@@ -1536,7 +1536,7 @@ A model or ViewModel up front, then the feature, then tests that run without Swi
 // Ticket: PROJ-123
 // Added: 2025-12-14
 // Reason: Deadline pressure from manager
-// Estimated refactor time: 2 hours
+// Estimated refactor time: [your estimate]
 ```
 
 ### When to Accept
@@ -1573,7 +1573,7 @@ Ask these questions:
 ### How to Push Back
 
 #### If arguing FOR TCA
-> "I understand TCA feels heavy. But we're building a banking app. The TestStore gives us exhaustive testing that catches bugs before production. The 2-week learning curve is worth it for 2 years of maintenance."
+> "I understand TCA feels heavy. But we're building a banking app. The TestStore gives us exhaustive testing that catches bugs before production. The learning curve is worth it for an app we'll maintain for years."
 
 #### If arguing AGAINST TCA
 > "I agree TCA is powerful, but we're prototyping features weekly. The boilerplate will slow us down. Let's use @Observable now and migrate to TCA if we prove the features are worth building."
@@ -1592,22 +1592,18 @@ You don't have to refactor everything at once:
 - Pick the most painful view (lots of logic)
 - Extract to ViewModel
 - Write tests
-- **Time**: 4 hours
 
 **Week 2**: Extract 2 views
 - Now you have a pattern to follow
-- Faster than week 1
-- **Time**: 6 hours
 
 **Week 3**: New features use proper architecture
 - Don't refactor old code yet
 - All NEW code follows the pattern
-- **Time**: 0 hours (same as before)
 
 **Month 2**: Gradually refactor as you touch files
 - Refactor when fixing bugs in old views
 - Refactor when adding features to old views
-- **Time**: Amortized over feature work
+- The cost is spread over feature work
 
 ### How to Push Back
 
@@ -1617,7 +1613,7 @@ You don't have to refactor everything at once:
 > 3. Going forward: All NEW features use proper architecture
 > 4. We refactor old views when we touch them anyway
 >
-> This costs 10 hours upfront and saves us 2+ hours per feature going forward."
+> Feature work keeps moving, and the logic in every new feature can be tested."
 
 ---
 

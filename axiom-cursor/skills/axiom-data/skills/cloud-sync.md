@@ -107,7 +107,7 @@ func resolveConflict(local: CKRecord, server: CKRecord) -> CKRecord {
 
 **Use when**: Data is non-critical, user won't notice overwrites
 
-### Strategy 2: Merge (Most Common)
+### Strategy 2: Merge
 
 ```swift
 // Combine changes from both versions

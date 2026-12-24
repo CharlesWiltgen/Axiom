@@ -88,7 +88,7 @@ There is no "donation IAP" path for non-approved fundraisers. The choice is: be 
 
 ## Subscriptions — Pick by Underlying Product
 
-Subscriptions are where developers most often pick the wrong rail.
+Subscriptions are easy to put on the wrong rail.
 
 - **Digital content subscription** (Spotify, Netflix, news, productivity SaaS) → IAP §3.1.2.
 - **Physical recurring delivery** (meal kit, contact lenses, coffee subscription) → Apple Pay with `PKRecurringPaymentRequest`. See `apple-pay.md`.
@@ -115,7 +115,7 @@ The rules above govern apps. Apple Pay on the **web** has a separate set of rule
 
 Cross-ref the full list in Resources. **AUG enforcement is independent of App Review** — Apple can disable Apple Pay on a website at any time without affecting your app status.
 
-The AUG also enforces a **parity rule** on websites that incorporate Apple Pay: if a page accepts other third-party payment methods, Apple Pay must appear on that page with the same prominence. And if `applePayCapabilities()` indicates an active card is provisioned, Apple Pay must be the **primary** displayed option (not necessarily the sole one). Hiding Apple Pay below other options is the most common AUG violation.
+The AUG also enforces a **parity rule** on websites that incorporate Apple Pay: if a page accepts other third-party payment methods, Apple Pay must appear on that page with the same prominence. And if `applePayCapabilities()` indicates an active card is provisioned, Apple Pay must be the **primary** displayed option (not necessarily the sole one). Hiding Apple Pay below other options violates the AUG.
 
 ## PSP-Direct (Raw Card Entry) — When Is It Allowed?
 
