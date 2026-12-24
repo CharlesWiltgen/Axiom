@@ -109,7 +109,7 @@ digraph location {
 - Annotation patterns (Marker, custom Annotation)
 - Search (MKLocalSearch, autocomplete)
 - Directions and routing
-- Anti-patterns (annotations in view body, no view reuse, setRegion loops)
+- Anti-patterns (annotations in view body, no view reuse, unguarded setRegion)
 
 **MapKit API** (`skills/mapkit-ref.md`):
 - SwiftUI Map API (MapCameraPosition, content builders, controls)

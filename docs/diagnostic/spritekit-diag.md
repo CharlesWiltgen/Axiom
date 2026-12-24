@@ -49,7 +49,7 @@ Use when you're experiencing:
 | Symptom | First Check | Most Likely Cause |
 |---------|------------|-------------------|
 | Contacts don't fire | `contactDelegate` set? | Missing `contactTestBitMask` |
-| Tunneling | Object speed vs wall thickness | Missing `usesPreciseCollisionDetection` |
+| Tunneling | Can the target move? | Movable: missing `usesPreciseCollisionDetection`. Static: several fast hits in one frame, or an `SKAction` move |
 | Low FPS | `showsDrawCount` | SKShapeNode in gameplay or missing atlas |
 | Touches broken | `isUserInteractionEnabled`? | Default is `false` on non-scene nodes |
 | Memory growth | `showsNodeCount` increasing? | Nodes created but never removed |

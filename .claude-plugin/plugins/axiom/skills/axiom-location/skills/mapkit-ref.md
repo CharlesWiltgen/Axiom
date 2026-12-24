@@ -298,7 +298,7 @@ struct MapViewWrapper: UIViewRepresentable {
     func updateUIView(_ mapView: MKMapView, context: Context) {
         context.coordinator.parent = self  // Keep the coordinator's copy current
 
-        // Guard against loops: compare with the last region applied or reported, not
+        // Don't undo the user's pan: compare with the last region applied or reported, not
         // mapView.region, which MapKit adjusts and the user changes by panning
         if context.coordinator.lastRegion != region.components {
             context.coordinator.lastRegion = region.components

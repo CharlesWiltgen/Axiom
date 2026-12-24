@@ -56,7 +56,7 @@ Use this skill when:
 ### Performance Optimization
 - Debug overlays (showsFPS, showsNodeCount, showsDrawCount)
 - Texture atlas batching for reduced draw calls
-- SKShapeNode trap (1 draw call per instance, unbatchable)
+- SKShapeNode trap (one to four draw calls per instance, unbatchable)
 - Object pooling for frequently spawned objects
 - Offscreen node removal
 

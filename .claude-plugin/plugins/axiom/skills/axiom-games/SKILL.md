@@ -124,7 +124,7 @@ Detects anti-patterns AND architectural gaps:
 - Leaked scenes (transition without `removeAllActions()` and child cleanup)
 - Missing time-step clamping → spiral-of-death teleports bodies through walls
 - HUD attached to scene root instead of camera (drifts with scrolling)
-- Fast bodies without `usesPreciseCollisionDetection` (tunneling)
+- Fast bodies hitting movable bodies without `usesPreciseCollisionDetection` (tunneling)
 
 Scores: PERFORMANT / DEGRADED / UNPLAYABLE
 
@@ -156,7 +156,7 @@ Scores: PERFORMANT / DEGRADED / UNPLAYABLE
 | Thought | Reality |
 |---------|---------|
 | "SpriteKit is simple, I don't need a skill" | Physics bitmasks default to 0xFFFFFFFF and cause phantom collisions. The bitmask checklist catches this in 2 min. |
-| "I'll just use SKShapeNode, it's quick" | Each SKShapeNode is a separate draw call. 50 of them = 50 draw calls. spritekit.md has the pre-render-to-texture pattern. |
+| "I'll just use SKShapeNode, it's quick" | SKShapeNodes can't be batched. 50 of them = 50 draw calls, or 200 with a fill and a stroke. spritekit.md has the pre-render-to-texture pattern. |
 | "I can figure out the coordinate system" | SpriteKit uses bottom-left origin (opposite of UIKit). Anchor points add another layer. spritekit-diag.md Symptom 6 resolves in 5 min. |
 | "Physics is straightforward" | Three different bitmask properties, modification rules inside callbacks, and tunneling edge cases. spritekit.md Section 3 covers all gotchas. |
 | "The performance is fine on my device" | Performance varies dramatically across devices. spritekit.md Section 6 has the debug overlay checklist. |

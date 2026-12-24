@@ -1,7 +1,7 @@
 
 # MapKit Patterns
 
-MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using MKMapView when SwiftUI Map suffices, annotations in view bodies, setRegion loops, and performance issues with large annotation counts.
+MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using MKMapView when SwiftUI Map suffices, annotations in view bodies, unguarded setRegion calls, and performance issues with large annotation counts.
 
 ## When to Use
 
@@ -28,7 +28,7 @@ MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using 
 | Using MKMapView when SwiftUI Map suffices | 2-4 hours UIViewRepresentable boilerplate | Use SwiftUI `Map {}` for standard map features |
 | Creating annotations in SwiftUI view body | UI freeze with 100+ items, view recreation on every update | Move annotations to model, use `@State` or `@Observable` |
 | No annotation view reuse (MKMapView) | Memory spikes, scroll lag with 500+ annotations | `dequeueReusableAnnotationView(withIdentifier:for:)` |
-| `setRegion` in `updateUIView` without guard | Infinite loop — region change triggers update, update sets region | Compare with the last region you applied or the delegate reported, not `mapView.region` (`mapkit-ref.md`) |
+| `setRegion` in `updateUIView` without guard | Any unrelated state change snaps the map back over the user's pan | Compare with the last region you applied or the delegate reported, not `mapView.region` (`mapkit-ref.md`) |
 | Ignoring MapCameraPosition (SwiftUI) | Can't programmatically control camera, broken "center on user" | Bind `position` parameter to `@State var cameraPosition` |
 | Geocoding with `CLGeocoder` | Deprecation warnings from iOS 26 ("Use MapKit") | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems` |
 | Not filtering annotations to visible region | Loading all 10K annotations at once | Fetch by visible region and add only those (`mapView.annotations(in:)` only searches annotations already added) |
@@ -99,10 +99,17 @@ Only load annotations within the visible map region. Prevents loading all 10K+ a
 
 ```swift
 struct MapView: View {
-    @State private var cameraPosition: MapCameraPosition = .automatic
+    @State private var cameraPosition: MapCameraPosition
     @State private var visibleAnnotations: [Location] = []
 
     let allLocations: [Location]  // Full dataset
+
+    // Start on a region that contains data. With no content yet, `.automatic` opens on
+    // a default region, and data outside it never loads
+    init(allLocations: [Location], startingRegion: MKCoordinateRegion) {
+        self.allLocations = allLocations
+        _cameraPosition = State(initialValue: .region(startingRegion))
+    }
 
     var body: some View {
         Map(position: $cameraPosition) {
@@ -180,7 +187,7 @@ Directions implementation:
 
 **Expected with skill**: Check the decision tree. If the app needs standard markers, annotations, camera control, user location, and shape overlays — SwiftUI Map handles all of that. Use it.
 
-**Anti-pattern without skill**: 200+ lines of UIViewRepresentable + Coordinator wrapping MKMapView, manually bridging state, implementing delegate methods for annotation views, fighting updateUIView infinite loops — when 20 lines of `Map {}` with content builder would have worked.
+**Anti-pattern without skill**: 200+ lines of UIViewRepresentable + Coordinator wrapping MKMapView, manually bridging state, implementing delegate methods for annotation views, fighting updateUIView region resets — when 20 lines of `Map {}` with content builder would have worked.
 
 **Time cost**: 2-4 hours of unnecessary boilerplate + ongoing maintenance burden.
 
@@ -224,14 +231,14 @@ Directions implementation:
 
 MapKit and Core Location interact in ways that surprise developers.
 
-### Implicit Authorization
+### MapKit Doesn't Ask for Permission
 
-When you set `showsUserLocation = true` on MKMapView or add `UserAnnotation()` in SwiftUI Map, MapKit implicitly requests location authorization if it hasn't been requested yet.
+`showsUserLocation`, a user tracking mode, `UserAnnotation()`, `MapUserLocationButton()` and a `.userLocation` camera never show the location prompt. Your app has to ask.
 
 This means:
-- The authorization prompt appears at map display time, not when the developer expects
-- The user sees a prompt with no context about why location is needed
-- If denied, the blue dot silently doesn't appear
+- If nothing has requested authorization, there is no prompt and no blue dot
+- If denied, the blue dot silently doesn't appear either
+- MKMapView reports both cases to `mapView(_:didFailToLocateUserWithError:)`; SwiftUI `Map` reports nothing
 
 #### Recommended Pattern
 
@@ -527,7 +534,7 @@ func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnota
 - [ ] Directions render as polyline overlay
 - [ ] Map works in Dark Mode (map styles adapt automatically)
 - [ ] Accessibility: VoiceOver announces map elements
-- [ ] No setRegion/updateUIView infinite loops (if using MKMapView)
+- [ ] `setRegion` in `updateUIView` is guarded (if using MKMapView)
 - [ ] MKLocalSearchCompleter reused (not recreated per keystroke)
 - [ ] Annotation views reused via `dequeueReusableAnnotationView` (MKMapView)
 - [ ] Look Around availability checked before displaying (`MKLookAroundSceneRequest`)

@@ -115,7 +115,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 ### Pattern 2: Draw Call Waste (HIGH/MEDIUM)
 
 **Issue**: `SKShapeNode` for gameplay sprites, gameplay textures outside any texture atlas.
-**Impact**: Each `SKShapeNode` is its own draw call; 50+ draw calls causes frame drops on older hardware.
+**Impact**: Each `SKShapeNode` costs one to four draw calls and can't be batched; 50+ draw calls causes frame drops on older hardware.
 **Search**:
 - `SKShapeNode\(` — check whether used for gameplay (not just debug)
 - `SKTextureAtlas`, `\.atlas`, plus the Step 4 atlas Glob (`.spriteatlas`, `.atlas` folders) — should exist for games with many sprites
@@ -197,7 +197,7 @@ Using the SpriteKit Map from Phase 1 and your domain knowledge, check for what's
 | Are nodes spawned in `update()` or on a recurring `SKAction` removed when they leave the play area (offscreen check or TTL action)? | Unbounded growth | Bullet/particle/effect leaks; `showsNodeCount` rises forever until OOM |
 | Does the game loop clamp delta time on `update(_:)` to prevent the spiral-of-death after backgrounding or breakpoints? | Time-step bomb | First frame after resume gets a multi-second delta → physics teleports through walls, simulation explodes |
 | Are gameplay sprites in a texture atlas (an `.atlas` folder or a `.spriteatlas` in an asset catalog, found by the Step 4 Glob)? `imageNamed:` loads from an atlas automatically, so many `imageNamed:` calls are fine when an atlas holds the images | Atlas opportunity | Sprites drawn from the same atlas can be rendered in a single draw call; separate standalone images each add to the draw count |
-| For every fast-moving body, is `usesPreciseCollisionDetection = true` set? Apple recommends it on small, fast-moving bodies; setting it on either body of a pair enables the precise check for that pair | Tunneling risk | Bodies travelling > wall_thickness × frame_rate per second pass through walls without precise CCD |
+| For every fast-moving body that can hit a movable body (`isDynamic` true), is `usesPreciseCollisionDetection = true` set on either one? Static bodies and edges get the precise check without it | Tunneling risk | Bodies travelling > target_thickness × frame_rate per second can skip past a movable body. When three or more fast bodies hit in one frame, some also pass thin static walls, flag or not |
 | Are debug overlays (`showsFPS`, `showsNodeCount`, `showsDrawCount`, `showsPhysics`) gated behind `#if DEBUG` so they don't ship to production? | Production debug leak | Always-on overlays cost frames and confuse users; production builds should be clean |
 | Do custom SKNode subclasses with their own state release that state on `removeFromParent()` (cancel observers, stop running actions, drop strong refs)? | Detached-node retention | Removed nodes still consume memory and may resurrect later via timer callbacks |
 | Are textures preloaded asynchronously (`SKTextureAtlas.preload`) before the scene presents, rather than loaded lazily on first display? | First-frame stall | Lazy loading on first scene display causes a 1-2 second hitch as the GPU pages textures in |

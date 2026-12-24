@@ -91,17 +91,18 @@ Q7: (MKMapView) Is displayPriority too low?
 
 ---
 
-## Symptom 2: Map Region Jumping / Infinite Loops
+## Symptom 2: Map Region Jumping
 
 ### Decision Tree
 
 ```
 Q1: (UIViewRepresentable) Is setRegion called in updateUIView without guard?
-├─ YES → Classic infinite loop:
-│   1. SwiftUI state changes → updateUIView called
-│   2. updateUIView calls setRegion
-│   3. setRegion triggers regionDidChangeAnimated delegate
-│   4. Delegate updates SwiftUI state → back to step 1
+├─ YES → Every SwiftUI update resets the map:
+│   1. The user pans the map
+│   2. Unrelated state changes → updateUIView called
+│   3. updateUIView calls setRegion with the old region → the map jumps back
+│   (Writing the region back from regionDidChangeAnimated costs an extra
+│   setRegion or two per change, then settles; it doesn't loop forever)
 │
 │   Fix: Compare with the last region applied or reported, not mapView.region
 │   (MapKit adjusts the region you set, and the user changes it by panning)
@@ -263,13 +264,13 @@ Q2: Is the correct renderer subclass returned?
 │   MKPolyline → MKPolylineRenderer
 │   MKPolygon → MKPolygonRenderer
 │   MKTileOverlay → MKTileOverlayRenderer
-│   Mismatch → Crash or silent failure
+│   Mismatch → Crash, except that MKCircleRenderer draws a circle for a polyline or polygon
 │
 └─ Correct → Check next
 
 Q3: Is renderer styled?
-├─ No strokeColor/fillColor/lineWidth set → Renderer exists but invisible
-│   Fix: Set at minimum strokeColor and lineWidth
+├─ No strokeColor or fillColor set → Renderer exists but invisible
+│   Fix: Set one of them (a polyline needs strokeColor); lineWidth alone draws nothing
 │   renderer.strokeColor = .systemBlue
 │   renderer.lineWidth = 2
 │
@@ -282,7 +283,9 @@ Q4: Overlay level wrong?
 └─ Check overlay coordinates match visible region
 
 Q5: (SwiftUI) Using MapCircle/MapPolyline without styling?
-├─ No .foregroundStyle or .stroke → May render transparent
+├─ MapPolyline without .stroke → Draws nothing, even with .foregroundStyle
+├─ MapCircle or MapPolygon without .foregroundStyle → Solid black fill (white in
+│   Dark Mode), even with .stroke
 │   Fix: MapCircle(center: coord, radius: 500)
 │            .foregroundStyle(.blue.opacity(0.3))
 │            .stroke(.blue, lineWidth: 2)
@@ -384,8 +387,11 @@ Q4: Running in Simulator?
 │
 └─ Physical device → Check next
 
-Q5: MapKit implicitly requests authorization — was it previously denied?
-├─ MapKit shows no prompt if already denied
+Q5: Has the app requested authorization, and was it granted?
+├─ Never requested → MapKit doesn't ask for you, so no prompt and no dot
+│   Fix: Hold a CLServiceSession(authorization: .whenInUse) while the map shows
+│
+├─ Denied → No prompt and no dot
 │   Check: Settings → Privacy & Security → Location Services → Your App
 │   If "Never": User must manually re-enable
 │
@@ -468,9 +474,11 @@ log stream --predicate 'process == "YourApp" AND (subsystem == "com.apple.MapKit
 
 | Message | Meaning |
 |---|---|
-| `No renderer for overlay` | Missing rendererFor delegate method |
-| `Reuse identifier not registered` | Call register before dequeue |
-| `CLLocationManager authorizationStatus is denied` | User denied location |
+| `Unable to dequeue an annotation view with identifier … - must register a class for the identifier` | Crash: call register before dequeue |
+| `unrecognized selector sent to instance` naming `MKCircle`, `MKPolyline` or `MKPolygon` | Crash: `rendererFor` returned the wrong renderer class |
+| `[MKCoreLocationProvider] CLLocationManager(…) … did fail with error: Error Domain=kCLErrorDomain Code=1` | The app never asked for location access, or the user denied it |
+
+A missing `rendererFor` method logs nothing.
 
 ---
 
