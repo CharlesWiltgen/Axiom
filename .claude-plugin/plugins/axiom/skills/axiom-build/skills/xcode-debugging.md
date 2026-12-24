@@ -13,7 +13,7 @@ These are real questions developers ask that this skill is designed to answer:
 → The skill shows environment-first diagnostics: check Derived Data, simulator states, and zombie processes before investigating code
 
 #### 2. "Tests passed yesterday with no code changes, but now they're failing. This is frustrating. How do I fix this?"
-→ The skill explains stale Derived Data and intermittent failures, shows the 2-5 minute fix (clean Derived Data)
+→ The skill explains stale Derived Data and intermittent failures, shows the fix (clean Derived Data)
 
 #### 3. "My app builds fine but it's running the old code from before my changes. I restarted Xcode but it still happens."
 → The skill demonstrates that Derived Data caches old builds, shows how deletion forces a clean rebuild
@@ -34,7 +34,7 @@ If you see ANY of these, suspect environment not code:
 - "Build succeeds but old code executes"
 - "Build sometimes succeeds, sometimes fails" (intermittent failures)
 - "Simulator stuck at splash screen" or "Unable to install app"
-- Multiple xcodebuild processes (10+) older than 30 minutes
+- xcodebuild processes left over from builds that should have finished
 
 ## Mandatory First Steps
 
@@ -58,9 +58,9 @@ xcrun simctl list devices | grep -E "Booted|Booting|Shutting Down"
 - **Unaccounted-for xcodebuild processes OR simulators stuck** → Environment problem; investigate, then clean only what is confirmed
 - **Stale code executing OR intermittent failures** → Clean this project's Derived Data regardless of size
 
-#### Why environment first (typical times, estimates)
-- Environment cleanup: 2-5 minutes → problem solved
-- Code debugging for environment issues: 30-120 minutes → wasted time
+#### Why environment first
+- The checks are quick, and they rule out a whole class of causes
+- No code change fixes an environment problem, so debugging code first is wasted time
 
 ## Quick Fix Workflow
 
@@ -197,7 +197,7 @@ Test/build failing?
 ├─ Build intermittent (sometimes succeeds/fails)?
 │  └─ Delete this project's Derived Data → rebuild
 ├─ Build succeeds but old code executes?
-│  └─ Delete this project's Derived Data → rebuild (2-5 min fix)
+│  └─ Delete this project's Derived Data → rebuild
 ├─ "Unable to boot simulator"?
 │  └─ xcrun simctl shutdown <device-uuid> → erase that simulator
 ├─ "No such module PackageName"?
@@ -314,7 +314,7 @@ xcrun atos -o YourApp.app.dSYM/Contents/Resources/DWARF/YourApp.debug.dylib \
 
 ## Real-World Impact
 
-**Before** 30+ min debugging "why is old code running"
-**After** 2 min environment check → clean Derived Data → problem solved
+**Before** Debugging code that isn't the code that's running
+**After** Environment check → clean Derived Data → problem solved
 
 **Key insight** Check environment first, debug code second.

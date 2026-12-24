@@ -5,7 +5,7 @@ description: SpriteKit diagnostics — physics contacts, tunneling, frame drops,
 
 # SpriteKit Diagnostics
 
-Systematic SpriteKit troubleshooting with decision trees and time-cost annotations. Covers the 7 most common SpriteKit symptoms that waste developer time.
+Systematic SpriteKit troubleshooting with decision trees for seven common SpriteKit symptoms.
 
 ## Symptoms This Diagnoses
 
@@ -34,15 +34,15 @@ Use when you're experiencing:
 
 ### Decision Trees
 
-| Symptom | Branches | Time Saved |
-|---------|----------|------------|
-| Physics contacts not firing | 6 branches | 30-120 min → 2-5 min |
-| Objects tunneling through walls | 5 branches | 20-60 min → 5 min |
-| Poor frame rate | 4 top, 12 leaves | 2-4 hrs → 15-30 min |
-| Touches not registering | 6 branches | 15-45 min → 2 min |
-| Memory spikes/crashes | 5 branches | 1-3 hrs → 15 min |
-| Coordinate confusion | 5 branches | 20-60 min → 5 min |
-| Scene transition crashes | 5 branches | 30-90 min → 5 min |
+| Symptom | Branches |
+|---------|----------|
+| Physics contacts not firing | 6 branches |
+| Objects tunneling through walls | 5 branches |
+| Poor frame rate | 4 top, 12 leaves |
+| Touches not registering | 6 branches |
+| Memory spikes/crashes | 5 branches |
+| Coordinate confusion | 5 branches |
+| Scene transition crashes | 5 branches |
 
 ### Quick Reference
 

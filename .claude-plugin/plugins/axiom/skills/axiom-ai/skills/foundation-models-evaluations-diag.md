@@ -282,6 +282,8 @@ aggregator.computeStandardDeviation(of: dimension.metric)
 #expect(result.aggregateValue(.standardDeviation(of: dimension.metric)) > 0.3)
 ```
 
+The 0.3 floor is a rule of thumb for a 1–4 scale: set yours from the spread your judge shows on samples you know differ in quality.
+
 **Fix**: this is a rubric bug, not a feature bug. Read the **rationales** first — they show you which criterion the judge invented or over-weighted. Then repair the scale and dimensions per `axiom-ai (skills/foundation-models-evaluations.md)` (Judge Discipline), which owns the how.
 
 ---
@@ -292,7 +294,7 @@ aggregator.computeStandardDeviation(of: dimension.metric)
 
 **Two distinct causes.**
 
-**(a) The judge genuinely isn't aligned.** This is *normal on the first run* — Apple's own sample judge starts at **kappa = −0.037**, worse than chance, while looking entirely reasonable. Fix it in this order, all configuration, no code: add app context to the `ModelJudgePrompt`; sharpen the dimension descriptions; add a *few* worked examples (keep them few, or you overfit the alignment score itself).
+**(a) The judge genuinely isn't aligned.** This is *normal on the first run* — the judge in Apple's WWDC demo starts at **kappa −0.04** for relevance, no better than chance, while its average scores look entirely reasonable. Fix it in this order, all configuration, no code: add app context to the `ModelJudgePrompt`; sharpen the dimension descriptions; add a *few* worked examples (keep them few, or you overfit the alignment score itself).
 
 **(b) Your score vectors are misaligned.** `custom(of:label:)` hands you `[Double]` containing **only the non-`.ignore`d scores**. If you align that positionally against a separately-built expert array — which is what **Apple's own Book Tracker sample does** — then the moment *one* sample is ignored, the two vectors shift relative to each other and you get a garbage kappa that still looks like a plausible number.
 

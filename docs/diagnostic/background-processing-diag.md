@@ -5,7 +5,7 @@ description: Symptom-based background task troubleshooting with decision trees f
 
 # Background Processing Diagnostics
 
-Symptom-based troubleshooting for iOS background task issues. Decision trees for the 7 most common failures, with time-cost analysis for each diagnosis path.
+Symptom-based troubleshooting for iOS background task issues. Decision trees for seven common failures, ordered so the quickest checks come first.
 
 ## Symptoms This Diagnoses
 
@@ -30,20 +30,20 @@ Use when you're experiencing:
 
 ## Diagnostic Workflow
 
-### 30-Second Check
+### First Check
 
 1. Info.plist has BGTaskSchedulerPermittedIdentifiers with exact identifier?
 2. Registration happens in `didFinishLaunchingWithOptions` before `return true`?
 3. App not swiped away from App Switcher?
 
-### 5-Minute Check
+### Second Check
 
 4. Identifiers match exactly (case-sensitive) between code and Info.plist?
 5. Background mode enabled (fetch for refresh, processing for processing tasks)?
 6. `setTaskCompleted` called in ALL code paths including errors?
 7. Expiration handler set as first line in handler?
 
-### 15-Minute Investigation
+### Deeper Investigation
 
 8. LLDB simulate launch triggers handler?
 9. LLDB simulate expiration is handled gracefully?

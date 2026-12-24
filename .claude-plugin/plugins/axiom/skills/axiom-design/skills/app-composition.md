@@ -903,6 +903,8 @@ struct MarkdownApp: App {
 
 Premature modularization creates overhead. Late modularization creates pain. Use this decision tree.
 
+The line counts and team sizes here are rules of thumb, not Xcode or Swift limits. Measure your incremental build time (Product > Perform Action > Build With Timing Summary) and count merge conflicts; those are the costs modules reduce.
+
 ## When to Modularize Decision Tree
 
 ```
@@ -918,7 +920,7 @@ Should I extract this feature into a module?
 │
 ├─ Is the codebase over 20,000 lines?
 │  └─ MODULARIZE for build times
-│     Parallel compilation essential
+│     Modules can compile in parallel; confirm the gain in the build timing summary
 │
 ├─ Could this feature be used in multiple apps?
 │  └─ EXTRACT to reusable module
@@ -1402,16 +1404,16 @@ When incrementally adopting SwiftUI in a UIKit app:
 - "It's just one flow" → Flows multiply
 - "Keep it simple" → Simplicity now, complexity later
 
-### Time Cost Comparison
+### Cost Comparison
 
-| Option | Initial | When Adding Auth | Total |
-|--------|---------|------------------|-------|
-| Hardcode MainView | 0 min | 2-4 hours refactor | 2-4 hours |
-| AppStateController | 30 min | 30 min add state | 1 hour |
+| Option | Initial | When Adding Auth |
+|--------|---------|------------------|
+| Hardcode MainView | None | Refactor the root view and every path into it |
+| AppStateController | One enum and one switch | Add two cases |
 
 ### Push-Back Script
 
-> "The AppStateController pattern takes 30 minutes now. When we add auth later — and we will — it'll take another 30 minutes to add the state. Hardcoding now saves 0 minutes because we'll spend 2-4 hours refactoring when we need auth. Let's invest 30 minutes now."
+> "The AppStateController pattern is one enum and one switch now. When we add auth later — and we will — it's two more cases. If we hardcode MainView, adding auth means refactoring the root view. Let's do the small version now."
 
 ### What to Do
 
@@ -1432,7 +1434,7 @@ When incrementally adopting SwiftUI in a UIKit app:
    }
    ```
 
-3. Total effort: 1 hour instead of 4 hours
+3. Adding auth is then two new cases, not a refactor
 
 ---
 
@@ -1444,11 +1446,13 @@ When incrementally adopting SwiftUI in a UIKit app:
 
 ### Decision Framework
 
+Rules of thumb, as in the decision tree above:
+
 | Codebase | Team | Recommendation |
 |----------|------|----------------|
 | < 5,000 lines | 1-2 devs | Single target is fine |
 | 5,000-20,000 lines | 3+ devs | Consider modules |
-| > 20,000 lines | Any | Modules essential |
+| > 20,000 lines | Any | Modularize for build times |
 
 ### Push-Back Script
 
@@ -1470,7 +1474,7 @@ When incrementally adopting SwiftUI in a UIKit app:
 
 ### Why This Fails
 
-- Navigation bugs are #1 "works on my machine" cause
+- Navigation bugs often depend on a state or entry path that a manual pass misses
 - Deep linking requires automated verification
 - State restoration needs regression testing
 - Manual QA misses edge cases

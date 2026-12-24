@@ -1,7 +1,7 @@
 
 # SpriteKit Diagnostics
 
-Systematic diagnosis for common SpriteKit issues with time-cost annotations.
+Systematic diagnosis for common SpriteKit issues.
 
 ## When to Use This Diagnostic Skill
 
@@ -16,8 +16,6 @@ Use this skill when:
 
 ## Mandatory First Step: Enable Debug Overlays
 
-**Time cost**: 10 seconds setup vs hours of blind debugging
-
 ```swift
 if let view = self.view as? SKView {
     view.showsFPS = true
@@ -31,7 +29,7 @@ If `showsPhysics` doesn't show expected physics body outlines, your physics bodi
 
 ### Read the Overlay as Diagnostic Gates
 
-The overlay numbers are gates, not vibes. Read them before guessing:
+The overlay numbers are gates, not vibes. Read them before guessing. The node and draw counts here and in Symptom 3 are rules of thumb, not SpriteKit limits: confirm with `showsFPS` on the slowest device you support.
 
 | Overlay | Healthy | Gate (act now) | Points to |
 |---------|---------|----------------|-----------|
@@ -46,8 +44,6 @@ For SpriteKit architecture patterns and best practices, see `skills/spritekit.md
 ---
 
 ## Symptom 1: Physics Contacts Not Firing
-
-**Time saved**: 30-120 min → 2-5 min
 
 ```
 didBegin(_:) never called
@@ -103,8 +99,6 @@ If this never prints, the issue is delegate/bitmask setup. If it prints but with
 
 ## Symptom 2: Objects Tunneling Through Walls
 
-**Time saved**: 20-60 min → 5 min
-
 ```
 Fast objects pass through walls or other bodies
 │
@@ -138,8 +132,6 @@ Fast objects pass through walls or other bodies
 ---
 
 ## Symptom 3: Poor Frame Rate
-
-**Time saved**: 2-4 hours → 15-30 min
 
 ```
 FPS below 60 (or 120 on ProMotion)
@@ -210,8 +202,6 @@ override func update(_ currentTime: TimeInterval) {
 
 ## Symptom 4: Touches Not Registering
 
-**Time saved**: 15-45 min → 2 min
-
 ```
 touchesBegan not called on a node
 │
@@ -246,8 +236,6 @@ touchesBegan not called on a node
 ---
 
 ## Symptom 5: Memory Spikes and Crashes
-
-**Time saved**: 1-3 hours → 15 min
 
 ```
 Memory grows during gameplay
@@ -297,8 +285,6 @@ Memory grows during gameplay
 
 ## Symptom 6: Coordinate Confusion
 
-**Time saved**: 20-60 min → 5 min
-
 ```
 Positions seem wrong or flipped
 │
@@ -337,8 +323,6 @@ Positions seem wrong or flipped
 ---
 
 ## Symptom 7: Scene Transition Crashes
-
-**Time saved**: 30-90 min → 5 min
 
 ```
 Crash during or after scene transition

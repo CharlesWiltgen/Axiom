@@ -408,32 +408,26 @@ Need on-device AI?
 ├─ Summarization?
 │  └─ ✅ YES → Pattern 1 (Basic Session)
 │     → Example: Summarize article, condense email
-│     → Time: 10-15 minutes
 │
 ├─ Structured extraction?
 │  └─ ✅ YES → Pattern 2 (@Generable)
 │     → Example: Extract name, date, amount from invoice
-│     → Time: 15-20 minutes
 │
 ├─ Content tagging?
 │  └─ ✅ YES → Pattern 3 (contentTagging use case)
 │     → Example: Tag article topics, extract entities
-│     → Time: 10 minutes
 │
 ├─ Need external data?
 │  └─ ✅ YES → Pattern 4 (Tool calling)
 │     → Example: Fetch weather, query contacts, get locations
-│     → Time: 20-30 minutes
 │
 ├─ Long generation?
 │  └─ ✅ YES → Pattern 5 (Streaming)
 │     → Example: Generate itinerary, create story
-│     → Time: 15-20 minutes
 │
 └─ Dynamic schemas (runtime-defined structure)?
    └─ ✅ YES → Pattern 6 (DynamicGenerationSchema)
       → Example: Level creator, user-defined forms
-      → Time: 30-40 minutes
 ```
 
 ---
@@ -1050,11 +1044,9 @@ for this feature, Foundation Models is the right choice for three critical reaso
 ChatGPT would be the right choice. But this is [summarization/extraction/classification],
 which is exactly what Foundation Models is optimized for.
 
-**Time estimate**: Foundation Models implementation: 15-20 minutes.
-Privacy compliance review for ChatGPT: 2-4 weeks."
+**Process**: Sending user content to a third party means a privacy review before we ship.
+On-device generation keeps it on the device."
 ```
-
-**Time saved**: Privacy compliance review vs correct implementation: 2-4 weeks vs 20 minutes
 
 ---
 
@@ -1098,11 +1090,11 @@ let response = try await session.respond(to: prompt)
 // CRASH: keyNotFound(name)
 ```
 
-**Debugging time**: 2-4 hours finding edge cases, writing parsing hacks
+**What follows**: chasing edge cases and writing parsing hacks
 
 **Correct approach**:
 ```swift
-// ✅ GOOD - 15 minutes, guaranteed to work
+// ✅ GOOD - the framework guarantees the structure
 @Generable
 struct Person {
     let name: String
@@ -1131,14 +1123,12 @@ better for three technical reasons:
 3. **Compile-time safety**: If we change Person struct, compiler catches all issues.
    Manual JSON parsing = runtime crashes.
 
-**Real cost**: Manual JSON approach will hit edge cases. Debugging 'keyNotFound' crashes
-takes 2-4 hours. @Generable implementation takes 15 minutes and has zero parsing bugs.
+**Real cost**: Manual JSON approach will hit edge cases, and each one is a 'keyNotFound'
+crash to debug. @Generable has no parsing code to debug.
 
 **Analogy**: This is like choosing Swift over Objective-C for new code. Both work, but
 Swift's type safety prevents entire categories of bugs."
 ```
-
-**Time saved**: 4-8 hours debugging vs 15 minutes correct implementation
 
 ---
 
@@ -1226,11 +1216,9 @@ a different approach:
 4. **Graceful degradation**: If line items fail, we still have basics. All-or-nothing
    approach means total failure.
 
-**Implementation**: Breaking into 3-4 focused extractions takes 30 minutes. One big
-prompt takes 2-3 hours debugging why it hits context limit and produces poor results."
+**Implementation**: Breaking into 3-4 focused extractions is a small change. With one big
+prompt we'd be debugging why it hits the context limit and produces poor results."
 ```
-
-**Time saved**: 2-3 hours debugging vs 30 minutes proper design
 
 ---
 

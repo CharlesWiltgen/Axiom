@@ -115,7 +115,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 ### Pattern 2: Draw Call Waste (HIGH/MEDIUM)
 
 **Issue**: `SKShapeNode` for gameplay sprites, gameplay textures outside any texture atlas.
-**Impact**: Each `SKShapeNode` costs one to four draw calls and can't be batched; 50+ draw calls causes frame drops on older hardware.
+**Impact**: Each `SKShapeNode` costs one to four draw calls and can't be batched, so draw calls grow with every shape on screen.
 **Search**:
 - `SKShapeNode\(` — check whether used for gameplay (not just debug)
 - `SKTextureAtlas`, `\.atlas`, plus the Step 4 atlas Glob (`.spriteatlas`, `.atlas` folders) — should exist for games with many sprites
@@ -178,7 +178,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 ### Pattern 8: Missing Debug Overlays (LOW/LOW)
 
 **Issue**: No debug overlays configured in development builds.
-**Impact**: Performance and physics problems go unnoticed; debugging takes 30-120 min instead of 2-5 min.
+**Impact**: Performance and physics problems go unnoticed, and there's nothing on screen to diagnose them with.
 **Search**:
 - `showsFPS` — should appear at least once in DEBUG-gated code
 - `showsNodeCount`, `showsDrawCount` — same expectation
@@ -200,7 +200,7 @@ Using the SpriteKit Map from Phase 1 and your domain knowledge, check for what's
 | For every fast-moving body that can hit a movable body (`isDynamic` true), is `usesPreciseCollisionDetection = true` set on either one? Static bodies and edges get the precise check without it | Tunneling risk | Bodies travelling > target_thickness × frame_rate per second can skip past a movable body. When three or more fast bodies hit in one frame, some also pass thin static walls, flag or not |
 | Are debug overlays (`showsFPS`, `showsNodeCount`, `showsDrawCount`, `showsPhysics`) gated behind `#if DEBUG` so they don't ship to production? | Production debug leak | Always-on overlays cost frames and confuse users; production builds should be clean |
 | Do custom SKNode subclasses with their own state release that state on `removeFromParent()` (cancel observers, stop running actions, drop strong refs)? | Detached-node retention | Removed nodes still consume memory and may resurrect later via timer callbacks |
-| Are textures preloaded asynchronously (`SKTextureAtlas.preload`) before the scene presents, rather than loaded lazily on first display? | First-frame stall | Lazy loading on first scene display causes a 1-2 second hitch as the GPU pages textures in |
+| Are textures preloaded asynchronously (`SKTextureAtlas.preload`) before the scene presents, rather than loaded lazily on first display? | First-frame stall | Lazy loading on first scene display can cause a visible hitch while the textures load |
 | Does the scene have a clear layer structure (camera + world + hud) with HUD attached to the camera, not the scene root? | HUD-scrolls-with-world bug | HUD added directly to scene scrolls when camera moves, causing labels to drift offscreen |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
@@ -215,10 +215,10 @@ Bump severity for these combinations:
 | Strong self in `.repeatForever` (Pattern 4) | Scene transition without `removeAllActions()` | Previous scene leaks AND keeps spawning nodes invisibly into the leaked scene | CRITICAL |
 | Node accumulation (Pattern 3) | Spawn called from `update()` (60 Hz) | Frame rate falls off a cliff within seconds; `showsNodeCount` climbs visibly | HIGH |
 | SKShapeNode in gameplay (Pattern 2) | Many sprite types in same scene | Draw count explodes (each shape = own draw call), unbatchable, frame drops on older devices | HIGH |
-| Coordinate confusion (Pattern 5) | Custom anchor points (non-default `anchorPoint`) | Touch lands but on the wrong sprite; debugging takes hours because both layers feel "almost right" | HIGH |
+| Coordinate confusion (Pattern 5) | Custom anchor points (non-default `anchorPoint`) | Touch lands on the wrong sprite, and both layers feel "almost right" | HIGH |
 | Custom SKNode `touchesBegan` (Pattern 6) | Missing `isUserInteractionEnabled` | Silent input dead zones — buttons appear to render but never respond | HIGH |
 | Missing object pooling (Pattern 7) | Burst spawn (gun, particle emitter) | Allocator pressure → frame hitch every burst; player sees stutter | MEDIUM |
-| Missing debug overlays (Pattern 8) | Performance complaints | Debugging time blows up from minutes to hours; root cause stays guessed at | MEDIUM |
+| Missing debug overlays (Pattern 8) | Performance complaints | The root cause stays guessed at | MEDIUM |
 | Missing time-step clamping (Phase 3) | Physics-heavy scene | First frame after resume teleports bodies through walls; gameplay state corrupts | HIGH |
 | HUD on scene root (Phase 3) | Scrolling camera | HUD drifts offscreen; player loses score/health UI | MEDIUM |
 

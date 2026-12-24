@@ -5,7 +5,7 @@ description: RealityKit diagnostics — invisible entities, anchor tracking, ges
 
 # RealityKit Diagnostics
 
-Systematic RealityKit troubleshooting with decision trees and time-cost annotations. Covers the 7 most common RealityKit symptoms that waste developer time.
+Systematic RealityKit troubleshooting with decision trees for seven common RealityKit symptoms.
 
 ## Symptoms This Diagnoses
 
@@ -39,28 +39,28 @@ Use when you're experiencing:
 
 ### Decision Trees
 
-| Symptom | Key Checks | Time Saved |
-|---------|-----------|------------|
-| Entity not visible | ModelComponent? Scale > 0? Behind camera? isEnabled? | 30-60 min to 2-5 min |
-| Anchor not tracking | Session running? Anchor type? minimumBounds? Device support? | 20-45 min to 3-5 min |
-| Gesture not responding | CollisionComponent? InputTargetComponent (visionOS)? Gesture on RealityView? | 15-30 min to 2-3 min |
-| Performance problems | CPU or GPU limited? Draw calls? Component churn? Mesh-based collision? | 1-3 hrs to 10-20 min |
-| Material looks wrong | Lighting? baseColor? Metallic value? Texture semantic? Face culling? | 15-45 min to 5-10 min |
-| Physics not working | Both have CollisionComponent? Same anchor? Collision groups? | 20-40 min to 5-10 min |
-| Multiplayer sync | Synchronization service assigned? Codable? Ownership? Anchored? | 30-60 min to 10-15 min |
+| Symptom | Key Checks |
+|---------|-----------|
+| Entity not visible | ModelComponent? Scale > 0? Behind camera? isEnabled? |
+| Anchor not tracking | Session running? Anchor type? minimumBounds? Device support? |
+| Gesture not responding | CollisionComponent? InputTargetComponent (visionOS)? Gesture on RealityView? |
+| Performance problems | CPU or GPU limited? Draw calls? Component churn? Mesh-based collision? |
+| Material looks wrong | Lighting? baseColor? Metallic value? Texture semantic? Face culling? |
+| Physics not working | Both have CollisionComponent? Same anchor? Collision groups? |
+| Multiplayer sync | Synchronization service assigned? Codable? Ownership? Anchored? |
 
 ### Common Mistakes Quick Reference
 
-| Mistake | Time Cost | Fix |
-|---------|-----------|-----|
-| No CollisionComponent on interactive entity | 15-30 min | `entity.generateCollisionShapes(recursive: true)` |
-| Missing InputTargetComponent on visionOS | 10-20 min | Add `InputTargetComponent()` |
-| Gesture on wrong view (not RealityView) | 10-15 min | Attach `.gesture()` to `RealityView` |
-| No lighting in non-AR scene | 10-20 min | Add `DirectionalLightComponent` |
-| Components/Systems not registered | 10-15 min | Call `registerComponent()` / `registerSystem()` at launch |
-| Physics across different anchors | 20-40 min | Put interacting entities under same anchor |
-| Soft shadows not appearing despite `lightSize` (iOS 27) | 10-20 min | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |
-| `computePath` nil vs. empty array treated alike (iOS 27) | 10-15 min | nil = no valid path exists; empty array = already at destination |
+| Mistake | Fix |
+|---------|-----|
+| No CollisionComponent on interactive entity | `entity.generateCollisionShapes(recursive: true)` |
+| Missing InputTargetComponent on visionOS | Add `InputTargetComponent()` |
+| Gesture on wrong view (not RealityView) | Attach `.gesture()` to `RealityView` |
+| No lighting in non-AR scene | Add `DirectionalLightComponent` |
+| Components/Systems not registered | Call `registerComponent()` / `registerSystem()` at launch |
+| Physics across different anchors | Put interacting entities under same anchor |
+| Soft shadows not appearing despite `lightSize` (iOS 27) | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |
+| `computePath` nil vs. empty array treated alike (iOS 27) | nil = no valid path exists; empty array = already at destination |
 
 ## Related
 

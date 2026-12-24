@@ -95,7 +95,7 @@ The skill covers 17 diagnostic patterns. Common symptoms and their fixes:
 
 ## Documentation Scope
 
-This page documents the `camera-capture-diag` diagnostic skill (in the `axiom-media` suite). It runs the checks above before your assistant debugs any code, and each of its 17 patterns includes specific symptoms, diagnostic steps, fixes, and an estimated time to fix.
+This page documents the `camera-capture-diag` diagnostic skill (in the `axiom-media` suite). It runs the checks above before your assistant debugs any code, and each of its 17 patterns includes specific symptoms, diagnostic steps, and fixes.
 
 ## Related
 

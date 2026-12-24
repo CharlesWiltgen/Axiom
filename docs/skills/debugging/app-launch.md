@@ -65,7 +65,7 @@ Three phases, mapped to the App Life Cycle timeline in Instruments:
 
 ### Push-notification launch
 
-- Targets: tap → first pixel ≈ 200 ms, tap → interactive ≈ 1 s
+- Target: the same as any launch, a first frame within about 400 ms and an interactive app when the launch animation ends
 - Keep heavy work out of `UNUserNotificationCenter` handlers; cache deep-link routing; treat system prewarming as opportunistic; profile the notification path on a real device
 
 ### Common launch mistakes

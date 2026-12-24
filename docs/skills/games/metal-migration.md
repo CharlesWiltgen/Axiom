@@ -29,7 +29,7 @@ Use this skill when:
 
 ### Migration Strategy Decision Tree
 - Quick demo path (MetalANGLE, MoltenVK) vs production path (native Metal)
-- Tradeoffs table comparing time-to-demo, runtime overhead, shader changes, compute support, and future-proofing
+- Tradeoffs table comparing the route to a demo, runtime overhead, shader changes, compute support, and future-proofing
 
 ### Translation Layer Setup
 - MetalANGLE configuration for OpenGL ES to Metal
@@ -41,8 +41,8 @@ Use this skill when:
 - MTKView setup with render pipeline, depth stencil, and vertex descriptors
 
 ### Anti-Patterns
-- Keeping GL state machine mentality (30-60 min debugging cost)
-- Ignoring coordinate system differences (2-4 hours debugging cost)
+- Keeping GL state machine mentality
+- Ignoring coordinate system differences
 - Skipping Metal validation during development
 - Single buffer without CPU/GPU synchronization (triple buffering pattern)
 

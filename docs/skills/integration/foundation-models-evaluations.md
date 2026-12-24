@@ -37,7 +37,7 @@ Use this skill when:
 
 **Guardrails vs the optimization target.** The distinction most teams miss, and the reason a suite can be entirely green on the day the feature is at its worst. A range check on tag count passes at 100% when the model emits the maximum every single time — passing metrics can be lying metrics.
 
-**Judge calibration.** If you grade open-ended output with a model, that judge carries four measurable biases (verbosity, leniency, self-enhancement, position) and quietly disagrees with you in ways that widen as your dataset grows. The skill covers the calibration protocol: human annotators, Cohen's kappa rather than raw agreement, and a gate at 0.6 before you trust a single score. Apple's own sample judge starts at kappa −0.037 — worse than chance.
+**Judge calibration.** If you grade open-ended output with a model, that judge carries four measurable biases (verbosity, leniency, self-enhancement, position) and quietly disagrees with you in ways that widen as your dataset grows. The skill covers the calibration protocol: human annotators, Cohen's kappa rather than raw agreement, and a gate at 0.6 before you trust a single score. In Apple's WWDC demo, the judge's first run scored a kappa of −0.04 for relevance — no better than chance.
 
 **Trajectory evaluation.** For agentic features, why scoring only the final answer is blind to the most common bug: the right answer reached the wrong way.
 

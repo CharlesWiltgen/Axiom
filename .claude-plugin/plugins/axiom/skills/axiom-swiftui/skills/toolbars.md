@@ -343,12 +343,12 @@ On macOS, the toolbar attaches to a window. The window's toolbar style (`unified
 WindowGroup {
     ContentView()
 }
-.windowToolbarStyle(.unified)  // Title and toolbar inline (default for many apps)
+.windowToolbarStyle(.unified)  // Title and toolbar inline (the default style is .automatic)
 ```
 
 **Style choices**
 - `.expanded` — title bar above toolbar (classic macOS look)
-- `.unified` — title and toolbar inline (most modern apps)
+- `.unified` — title and toolbar inline
 - `.unifiedCompact` — compact inline toolbar
 
 **For full macOS toolbar/window integration** see axiom-macos (skills/windows.md), which covers Window vs WindowGroup, MenuBarExtra, and toolbar style choice rationale.

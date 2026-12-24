@@ -61,13 +61,6 @@ POSITIVE PATTERNS (found):
   ✓ URLSession: 12 files
 ```
 
-## Time Estimates
-
-- Replace SCNetworkReachability: 5-10 min
-- Add [weak self]: 1-2 min
-- Replace hardcoded IP: 2-5 min
-- Migrate from CFSocket: 30-60 min
-
 ## Related
 
 - [networking](/skills/integration/networking) – Implementation patterns

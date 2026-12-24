@@ -7,7 +7,7 @@ For session lifecycle, activation, and non-media state, see axiom-integration (`
 
 ## Core mental model
 
-The coordinator is not a message bus with `play` and `pause` verbs. It is a **clock agreement protocol**, and the reason you cannot rebuild it over the messenger is concrete rather than stylistic: **you cannot measure one-way delay with one-way messages on unsynchronized clocks.** `Date()` differs between devices by tens of milliseconds and steps under NTP, so a `sentAt` subtraction yields transit *plus* an unknown, moving clock offset. Feed that into last-writer-wins convergence and you have an unstable control loop — shortening the broadcast interval raises the gain and diverges faster. It tells you *when*, in `CMClockGetHostTimeClock()` terms, playback should begin at a given item time — which is why you cannot reproduce it by broadcasting positions over `GroupSessionMessenger`. The messenger has no clock.
+The coordinator is not a message bus with `play` and `pause` verbs. It is a **clock agreement protocol**, and the reason you cannot rebuild it over the messenger is concrete rather than stylistic: **you cannot measure one-way delay with one-way messages on unsynchronized clocks.** `Date()` isn't guaranteed to agree between devices, and it jumps when the system corrects the clock, so a `sentAt` subtraction yields transit *plus* an unknown, moving clock offset. Feed that into last-writer-wins convergence and you have an unstable control loop — shortening the broadcast interval raises the gain and diverges faster. It tells you *when*, in `CMClockGetHostTimeClock()` terms, playback should begin at a given item time — which is why you cannot reproduce it by broadcasting positions over `GroupSessionMessenger`. The messenger has no clock.
 
 Two paths, and the difference is large:
 
@@ -199,7 +199,7 @@ let groupItemTime = coordinator.expectedItemTime(atHostTime: CMClockGetTime(CMCl
 
 The header calls this out specifically for ending a `.stallRecovery` suspension — but it is also your **drift probe**, and it costs no network traffic. Sample it on a slow timer to compare where you are against where the group expects you to be.
 
-Startup sync is not the whole job. Each device's audio clock runs at its own rate, and a 50 ppm difference accumulates 12 ms over a four-minute track. Two remedies, and the right one depends on your product: a fractional rate trim (±0.3% is ~5 cents, inaudible) nulls it continuously but **is resampling** — forbidden if you claim bit-perfect output. Otherwise re-anchor at gapless track boundaries, which bounds the error to one track's drift with no DSP, and accept one discontinuity inside any single item long enough to drift audibly.
+Startup sync is not the whole job. Each device's audio clock runs at its own rate, and a 50 ppm difference accumulates 12 ms over a four-minute track. Two remedies, and the right one depends on your product: a fractional rate trim (cancelling 50 ppm takes 0.005%, under a tenth of a cent of pitch) nulls it continuously but **is resampling** — forbidden if you claim bit-perfect output. Otherwise re-anchor at gapless track boundaries, which bounds the error to one track's drift with no DSP, and accept one discontinuity inside any single item long enough to drift audibly.
 
 ## Swift 6 isolation
 
@@ -237,7 +237,7 @@ So for SharePlay with a custom engine, `coordinateWithSession` is the only path.
 - [ ] Scrub on one device — `.userIsChangingCurrentTime`, then group follows the commit
 - [ ] Track change — every device transitions itself (`transitionToItem` doesn't change anyone else's queue), stale commands ignored
 - [ ] Rate change (0.5×, 2×) propagates
-- [ ] Mid-session route change — AirPods connect during playback (the most common real-world desync)
+- [ ] Mid-session route change — AirPods connect during playback
 - [ ] Long session — still in sync at minute 40, not just at start
 - [ ] App backgrounds and returns without losing coordination
 - [ ] Content unavailable on one account — `.coordinatedPlaybackNotPossible`, group not blocked forever

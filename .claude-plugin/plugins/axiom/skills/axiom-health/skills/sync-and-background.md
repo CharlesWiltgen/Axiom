@@ -355,13 +355,13 @@ A common confusion is where each piece lives. Here is the decision map:
 
 ## Pressure Scenario — "Reports say our app's battery usage is too high"
 
-**Real case.** A developer ships a HealthKit-reading app with a simple read-all-steps-on-launch design. Users report fast battery drain. Deadline pressure says ship a fix tonight. Tempting "fixes":
+**Example.** A developer ships a HealthKit-reading app with a simple read-all-steps-on-launch design. Users report fast battery drain. Deadline pressure says ship a fix tonight. Tempting "fixes":
 
 - **"Just limit the read to last 24 hours."** Ships. Battery improves. But now you miss deletions older than 24 hours, and every launch still does a full range read. You've masked the problem.
 - **"Run the read less often."** Ships. Battery improves. But now your UI shows stale data, and changes from the Health app can lag by hours.
 - **"Use background delivery."** Better. But without anchors, every wake still re-reads everything. And without deletion handling, you accumulate tombstones indefinitely.
 
-**Correct fix** (takes roughly a day, not an hour):
+**Correct fix**:
 
 1. Introduce `HKQueryAnchor` persistence for each type you sync.
 2. Replace the startup full-read with `HKAnchoredObjectQueryDescriptor.result(for:)` using the persisted anchor.

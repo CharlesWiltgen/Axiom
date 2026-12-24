@@ -410,7 +410,7 @@ if let notSupported = result {
 
 - Anchor entities to detected surfaces rather than world positions for stability
 - Use plane classification (`.table`, `.floor`, `.wall`) to place content appropriately
-- Start with horizontal plane detection — it's the most reliable
+- Start with horizontal plane detection, then add other alignments if the design needs them
 - Test on real devices; simulator AR is limited
 - Provide visual feedback during surface detection (coaching overlay)
 
@@ -704,8 +704,10 @@ entity.playAudio(backgroundMusic)
 
 ### Entity Count
 
-- **Under 100 entities**: No concerns
-- **100-1000 entities**: Monitor with RealityKit debugger
+Rules of thumb, not RealityKit limits; mesh complexity and per-entity work matter as much as the count. Measure on the slowest device you support:
+
+- **Under 100 entities**: Rarely a concern
+- **100-1000 entities**: Profile, and check the hierarchy in the RealityKit debugger for entities you didn't expect
 - **1000+ entities**: Use instancing and LOD strategies
 
 ### Shared Resources and Instancing
@@ -853,7 +855,7 @@ Reality Composer Pro 3 is the authoring companion for most of these (light bakin
 
 ### Anti-Pattern 1: UIKit-Style Thinking in ECS
 
-**Time cost**: Hours of frustration from fighting the architecture
+**Cost**: Behavior tied to one subclass can't be reused on another entity
 
 ```swift
 // BAD — subclassing Entity for behavior
@@ -874,13 +876,13 @@ struct DamageSystem: System {
 
 ### Anti-Pattern 2: Monolithic Entities
 
-**Time cost**: Untestable, inflexible architecture
+**Cost**: Untestable, inflexible architecture
 
 Don't put all game logic in one entity type. Split into components that can be mixed and matched.
 
 ### Anti-Pattern 3: Frame-Based Updates Without Systems
 
-**Time cost**: Missed frame updates, inconsistent behavior
+**Cost**: Missed frame updates, inconsistent behavior
 
 ```swift
 // BAD — timer-based updates
@@ -904,13 +906,13 @@ struct MovementSystem: System {
 
 ### Anti-Pattern 4: Not Generating Collision Shapes for Interactive Entities
 
-**Time cost**: 15-30 min debugging "why taps don't work"
+**Cost**: Taps do nothing, with no error
 
 Gestures require `CollisionComponent`. If an entity has `InputTargetComponent` or `ManipulationComponent` (visionOS) but no `CollisionComponent`, gestures will never fire.
 
 ### Anti-Pattern 5: Storing Entity References in Systems
 
-**Time cost**: Updates that silently land on removed entities, which the stored reference also keeps alive
+**Cost**: Updates that silently land on removed entities, which the stored reference also keeps alive
 
 ```swift
 // BAD — entity might be removed between frames

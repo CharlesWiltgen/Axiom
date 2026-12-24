@@ -244,7 +244,7 @@ Top-level JSON emitted by `crash`:
 | `standard` | ~12 KB | 50 KB | Full crashed thread, up to 20 frames in all from other threads, from your app's image or one with a matched dSYM (inlined frames count), `images` in place of `images_summary` |
 | `full` | n/a | 100 KB | Full crashed thread, `all_threads` (every thread, every frame), `images`; no other-threads top frames |
 
-Design targets are aspirational — small/typical crashes hit them. Real production crashes from framework-heavy apps regularly exceed them without indicating anything pathological (the `images` array dominates standard size: ~150–300 bytes per image × 45–150 images is typical). The warn threshold is what axsym actually flags via `size_warning` in output.
+Design targets are aspirational — small/typical crashes hit them. Real production crashes from framework-heavy apps regularly exceed them without indicating anything pathological (the `images` array dominates standard size, with one entry of a few hundred bytes for each loaded image). The warn threshold is what axsym actually flags via `size_warning` in output.
 
 ## Exit Codes
 

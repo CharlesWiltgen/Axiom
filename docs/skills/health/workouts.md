@@ -34,7 +34,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Session Lifecycle
 - The six `HKWorkoutSessionState` values and what each means
-- Why `.stopped` is not `.ended` — the most common bug
+- Why `.stopped` is not `.ended`, and what is lost if you treat it as the end
 - The canonical end sequence: `stopActivity` → `.stopped` → `endCollection` → `finishWorkout` → `end`
 - `prepare()` vs. `startActivity(with:)` for a fast start with warm sensors
 

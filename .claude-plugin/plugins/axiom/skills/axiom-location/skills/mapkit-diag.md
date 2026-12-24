@@ -5,7 +5,7 @@ Symptom-based MapKit troubleshooting. Start with the symptom you're seeing, foll
 
 ## Red Flags
 
-Stop and fix these before anything else — they are the most common causes of "map is slow / search broken / pins are a mess" that look like other problems.
+Stop and fix these before anything else — they cause "map is slow / search broken / pins are a mess" while looking like other problems.
 
 | Red flag | Why it's wrong | Fix |
 |---|---|---|
@@ -150,7 +150,9 @@ Q5: Is onMapCameraChange triggering state updates that move the camera?
 
 ### Three Scaling Layers (apply by count — they stack, not either/or)
 
-| Annotation count | Required layers |
+The counts are rules of thumb, not MapKit limits. Measure scrolling and memory on a device, and add a layer sooner if either suffers.
+
+| Annotation count | Suggested layers |
 |---|---|
 | < 500 | View reuse (dequeue with `for:`) |
 | 500–1000 | Reuse + clustering |
@@ -159,7 +161,7 @@ Q5: Is onMapCameraChange triggering state updates that move the camera?
 
 Clustering thins the *display*; visible-region filtering thins the *working set*. At 5K places you need both — clustering alone still holds 5K live annotation objects.
 
-**Memory cost without reuse**: ~N annotation views in memory ≈ N annotations (5K places → ~5K views, the laggy/memory-spike symptom). With reuse, MapKit recycles ~20–30 views as the user scrolls.
+**Memory cost without reuse**: ~N annotation views in memory ≈ N annotations (5K places → ~5K views, the laggy/memory-spike symptom). With reuse, MapKit keeps roughly the views on screen and recycles them as the user scrolls.
 
 **Let MapKit thin overlapping pins**: set `view.displayPriority` (`.required` only for must-show pins; `.defaultLow` lets MapKit drop them when crowded) and `view.collisionMode` (`.circle` collides on the glyph radius so dense pins drop instead of overlapping into a wall).
 
@@ -421,7 +423,7 @@ Common coordinate mistakes that cause annotations to appear in wrong locations.
 | Google Maps | latitude, longitude | Same as MapKit |
 | PostGIS ST_MakePoint | longitude, latitude | Same as GeoJSON |
 
-**The #1 coordinate bug**: Swapping lat/lng when parsing GeoJSON.
+**Common coordinate bug**: Swapping lat/lng when parsing GeoJSON.
 
 ```swift
 // ❌ WRONG: Using GeoJSON order directly

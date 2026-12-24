@@ -114,7 +114,7 @@ func checkStorage() {
         let available = values.volumeAvailableCapacity ?? 0
         print("Available space: \(available / 1_000_000) MB")
 
-        if available < 100_000_000 {  // <100 MB
+        if available < 100_000_000 {  // <100 MB, a rule of thumb
             print("⚠️ Low storage may prevent sync")
         }
     }
@@ -221,7 +221,7 @@ if error.code == .accountTemporarilyUnavailable {
 **Diagnosis** — check the underlying error before alerting, and rule out the undeployed-schema failure first (it is a different error, see below):
 
 ```swift
-// The real reason usually rides along in the underlying error:
+// The underlying error, when present, can say more:
 if let info = error.userInfo[NSUnderlyingErrorKey] as? NSError {
     print("Underlying reason:", info.localizedDescription)
 }
@@ -552,7 +552,7 @@ if let removeError { throw removeError }
 
 **DIAGNOSIS STEPS** (run in order):
 
-1. **Check account status** (2 min):
+1. **Check account status**:
    ```swift
    // On affected device — CloudKit
    let status = try await CKContainer.default().accountStatus()
@@ -563,16 +563,16 @@ if let removeError { throw removeError }
    // nil? → Not signed in, or iCloud Drive is off
    ```
 
-2. **Verify entitlements unchanged** (5 min):
+2. **Verify entitlements unchanged**:
    - Compare old vs new build entitlements
    - Verify container IDs match
 
-3. **Check for breaking changes** (10 min):
+3. **Check for breaking changes**:
    - Did CloudKit schema change?
    - Did ubiquitous container ID change?
    - Are old and new versions compatible?
 
-4. **Test on clean device** (15 min):
+4. **Test on clean device**:
    - Factory reset device or use new test device
    - Sign into iCloud
    - Install app

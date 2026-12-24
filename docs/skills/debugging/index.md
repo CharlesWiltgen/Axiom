@@ -50,7 +50,7 @@ flowchart LR
   - *"How do I test my app for color contrast and Dynamic Type support?"*
   - **Command** [`/axiom:audit accessibility`](/commands/accessibility/audit-accessibility) for quick WCAG compliance scanning
 
-- **[Xcode Debugging](/skills/debugging/xcode-debugging)** – Environment-first diagnostics for mysterious Xcode issues, prevents 30+ minute rabbit holes
+- **[Xcode Debugging](/skills/debugging/xcode-debugging)** – Environment-first diagnostics for mysterious Xcode issues
   - *"My build is failing with 'BUILD FAILED' but no error details. I haven't changed anything."*
   - *"Build succeeds but old code is executing. I restarted Xcode but it still happens."*
 
@@ -91,7 +91,7 @@ flowchart LR
   - *"How do I configure MTKView for 120Hz?"*
   - *"UIScreen says 120 but I'm measuring 60fps. What's wrong?"*
 
-- **[Deep Link Debugging](/skills/debugging/deep-link-debugging)** – Add debug-only deep links for automated testing and closed-loop debugging (60-75% faster iteration)
+- **[Deep Link Debugging](/skills/debugging/deep-link-debugging)** – Add debug-only deep links for automated testing and closed-loop debugging
   - *"Claude Code can't navigate to specific screens for testing. How do I add debug deep links?"*
   - *"I want to take screenshots of different screens automatically."*
   - **Related** [`simulator-tester` agent](/agents/simulator-tester) for automated testing with deep links

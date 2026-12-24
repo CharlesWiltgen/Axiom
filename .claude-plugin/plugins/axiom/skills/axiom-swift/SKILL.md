@@ -116,7 +116,7 @@ digraph swift {
 - NavigationPath integration for robust routing
 - State configuration links (error states, empty states)
 - Integration with /axiom:screenshot and simulator-tester agent
-- 60-75% faster iteration with visual verification
+- Visual verification without tapping through the app
 
 **tvOS Development** (`skills/tvos.md`):
 - Dual focus system (UIKit Focus Engine + SwiftUI @FocusState)
@@ -134,7 +134,7 @@ digraph swift {
 | "I don't need ownership modifiers" | For most code, correct. But ~Copyable types *require* them, and large value types in hot paths benefit measurably. |
 | "Transferable is just Codable for drag and drop" | Transferable has 4 representation types, ordering rules, and Info.plist requirements. Getting it wrong causes silent cross-app failures. |
 | "I'll just use the same code as iOS for tvOS" | tvOS can purge every local file (only `UserDefaults` persists, and the app is terminated if it reaches 1 MB), has no WebView, and has a dual focus system and two generations of remote hardware. It compiles fine and fails at runtime. |
-| "Debug deep links are overkill" | Manual navigation costs 2-3 minutes per iteration. Deep links cut it to 45 seconds. Over a debugging session, that's hours saved. |
+| "Debug deep links are overkill" | Without one, you tap through to the same screen after every rebuild. A deep link opens it directly, in the state you need. |
 | "CGFloat is what SwiftUI uses" | Swift 5.5+ has implicit Double-CGFloat bridging. Use Double everywhere except optionals, inout, and ObjC-bridged APIs. |
 | "I'll add the Info.plist entry later" | Without it, the custom UTType works only where the receiver asks for that exact type; an app that accepts a broader type, such as `.data`, silently ignores the item. |
 | "FormatStyle is too verbose" | `val.formatted(.number.precision(.fractionLength(2)))` is type-safe and localized. `String(format:)` is neither. |

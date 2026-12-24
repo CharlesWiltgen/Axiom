@@ -67,7 +67,7 @@ digraph location {
 ## Conflict Resolution
 
 **location vs axiom-performance**: When location is draining battery:
-1. **Try location FIRST** — Excessive accuracy or continuous updates are the #1 cause. `skills/core-location.md` covers accuracy selection and monitoring strategy.
+1. **Try location FIRST** — Rule out excessive accuracy and continuous updates before profiling. `skills/core-location.md` covers accuracy selection and monitoring strategy.
 2. **Only use axiom-performance** if location settings are already correct — Profile after ruling out obvious over-tracking.
 
 **location vs axiom-integration**: When implementing background location:
@@ -89,7 +89,7 @@ digraph location {
 - Monitoring decision tree (continuous vs significant-change vs CLMonitor)
 - Accuracy selection with battery impact
 - Background location configuration
-- Anti-patterns with time costs (premature Always authorization, unnecessary continuous updates)
+- Anti-patterns (premature Always authorization, unnecessary continuous updates)
 
 **Core Location API** (`skills/core-location-ref.md`):
 - CLLocationUpdate AsyncSequence
@@ -132,7 +132,7 @@ digraph location {
 | "Just request Always authorization upfront" | Users deny a prompt that arrives before they know why, and a denial is only undone in Settings. Request When In Use first, escalate later. `skills/core-location.md` covers the strategy. |
 | "Continuous updates are fine for my use case" | Continuous updates drain battery even when the app doesn't need sub-second location. Use significant-change or CLMonitor. |
 | "I'll use MKMapView, it's more flexible" | SwiftUI Map covers most use cases. MKMapView means UIViewRepresentable boilerplate. `skills/mapkit.md` has the decision tree. |
-| "Annotations in the view body is fine for a few items" | Annotations recreate on every view update. Even 50 items cause hitches. Move to model with `@State` or `@Observable`. |
+| "Annotations in the view body is fine for a few items" | Annotations recreate on every view update. The more items, the more work per update. Move to model with `@State` or `@Observable`. |
 | "I know how geofencing works" | CLMonitor replaces legacy region monitoring with conditions. The API changed significantly. |
 | "Background location just needs the capability" | It needs Info.plist keys, capability, CLServiceSession, AND correct authorization level. Missing any one silently fails. |
 | "I'll handle location errors later" | Authorization denial is not an error — it's the default state. Handle it from the start. |

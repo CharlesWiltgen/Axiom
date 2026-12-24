@@ -116,7 +116,7 @@ A link can arrive before your data has loaded, so the lookup finds nothing and t
 
 ## Documentation Scope
 
-This page documents the `nav-diag` diagnostic skill (in the `axiom-swiftui` suite) — systematic troubleshooting your assistant uses when you report SwiftUI navigation problems. The skill file also holds a quick-reference table with fix times, common mistakes, and a production crisis protocol for navigation that breaks after an iOS update.
+This page documents the `nav-diag` diagnostic skill (in the `axiom-swiftui` suite) — systematic troubleshooting your assistant uses when you report SwiftUI navigation problems. The skill file also holds a quick-reference table, common mistakes, and a production crisis protocol for navigation that breaks after an iOS update.
 
 ## Related
 

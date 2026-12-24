@@ -344,15 +344,15 @@ Secure Enclave keys are device-bound. `dataRepresentation` is a wrapped blob tha
 
 ## Anti-Rationalization
 
-| Rationalization | Why It Fails | Time Cost |
-|-----------------|--------------|-----------|
-| "CommonCrypto works fine, no need to migrate" | Buffer overflows, no authenticated encryption, manual IV management. One wrong buffer size = silent data corruption or security vulnerability. | 2-4 hours debugging subtle encryption failures that CryptoKit prevents by design |
-| "I'll add authentication to AES-CBC later" | Without authentication, ciphertext is malleable. Attackers modify data without detection. "Later" means after the vulnerability ships. | 4-8 hours incident response when tampered data is discovered in production |
-| "Nonces don't need to be random for my use case" | Reusing a nonce under the same key leaks the XOR of the plaintexts and lets an attacker forge messages. A fixed nonce is safe only when each key encrypts exactly one message; let CryptoKit generate it. | Catastrophic — confidentiality and authenticity are both lost for that key |
-| "Secure Enclave is overkill for this" | Software keys can be extracted from jailbroken devices and backups. SE keys cannot. If the key protects money, health data, or identity, SE is not overkill. | 0 extra development time (API is nearly identical to software P256) |
-| "Quantum computing is decades away" | Harvest-now-decrypt-later means data recorded today will be decrypted when quantum computers arrive. Apple already ships quantum-secure TLS in iOS 26. | 0 if you use iOS 26 defaults. 1-2 hours for custom protocol migration. |
-| "I'll just use my own encryption scheme" | Professional cryptographers spend years designing protocols. Timing side channels, padding oracles, nonce misuse are invisible without expert review. | Weeks to months of security audit + remediation |
-| "DER vs raw doesn't matter, it's the same signature" | Wrong encoding = server verification failure. The math is correct but the encoding is wrong. | 2-4 hours debugging interop that one `.derRepresentation` call prevents |
+| Rationalization | Why It Fails |
+|-----------------|--------------|
+| "CommonCrypto works fine, no need to migrate" | Buffer overflows, no authenticated encryption, manual IV management. One wrong buffer size = silent data corruption or security vulnerability. |
+| "I'll add authentication to AES-CBC later" | Without authentication, ciphertext is malleable. Attackers modify data without detection. "Later" means after the vulnerability ships. |
+| "Nonces don't need to be random for my use case" | Reusing a nonce under the same key leaks the XOR of the plaintexts and lets an attacker forge messages, so confidentiality and authenticity are both lost for that key. A fixed nonce is safe only when each key encrypts exactly one message; let CryptoKit generate it. |
+| "Secure Enclave is overkill for this" | Software keys can be extracted from jailbroken devices and backups. SE keys cannot. If the key protects money, health data, or identity, SE is not overkill, and the API is nearly identical to software P256. |
+| "Quantum computing is decades away" | Harvest-now-decrypt-later means data recorded today will be decrypted when quantum computers arrive. Apple already ships quantum-secure TLS in iOS 26. |
+| "I'll just use my own encryption scheme" | Professional cryptographers spend years designing protocols. Timing side channels, padding oracles, nonce misuse are invisible without expert review. |
+| "DER vs raw doesn't matter, it's the same signature" | Wrong encoding = server verification failure. The math is correct but the encoding is wrong. |
 
 ## Pressure Scenarios
 
@@ -366,7 +366,7 @@ Secure Enclave keys are device-bound. `dataRepresentation` is a wrapped blob tha
 
 **Correct action**: Replace `CCCrypt(kCCEncrypt, kCCAlgorithmAES, ...)` with `AES.GCM.seal(plaintext, using: key)`. Map existing key material to `SymmetricKey(data:)`. If migrating existing CBC-encrypted data, add a read path that decrypts old format and re-encrypts on first access.
 
-**Push-back template**: "AES-GCM via CryptoKit is actually fewer lines than CommonCrypto and provides authenticated encryption for free. The CBC code has a vulnerability class that GCM eliminates. Switching takes 10 minutes, not hours."
+**Push-back template**: "AES-GCM via CryptoKit is actually fewer lines than CommonCrypto and provides authenticated encryption for free. The CBC code has a vulnerability class that GCM eliminates. The switch is small."
 
 ### Scenario 2: "We need cross-platform, skip Secure Enclave"
 

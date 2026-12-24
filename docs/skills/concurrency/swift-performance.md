@@ -44,7 +44,7 @@ From WWDC 2024-10217 — the organizing mental model for all optimizations:
 
 1. **Noncopyable Types** – `~Copyable` (Swift 5.9+) for types that should never be copied
 2. **Copy-on-Write** – Use `isKnownUniquelyReferenced()`, `reserveCapacity()`, and recognize defensive copies
-3. **Value vs Reference** – Structs ≤ 64 bytes inline are fast (an `Array` counts 8 bytes, whatever it holds); larger need indirect storage
+3. **Value vs Reference** – As a rule of thumb, structs up to 64 bytes inline are cheap to copy (an `Array` counts 8 bytes, whatever it holds); consider indirect storage for larger ones
 4. **ARC Optimization** – `unowned` is cheaper than `weak` but still reference-counted; closure capture costs (escaping vs non-escaping)
 5. **Generics** – Use `some` over `any` for static dispatch
 6. **Collection Performance** – `ContiguousArray` for class elements that never bridge; InlineArray for fixed sizes

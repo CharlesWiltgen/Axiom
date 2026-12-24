@@ -5,7 +5,7 @@ description: Use when encountering BUILD FAILED, test crashes, simulator hangs, 
 
 # Xcode Debugging
 
-Environment-first diagnostics for mysterious Xcode issues. Checking the build environment before debugging code can turn a long investigation into a fix that takes a few minutes.
+Environment-first diagnostics for mysterious Xcode issues. Checking the build environment before debugging code rules out a whole class of causes that no code change would fix.
 
 ## When to Use
 
@@ -43,7 +43,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Build succeeds but old code executes"
 - Intermittent success and failure
 - A simulator stuck at the splash screen, or "Unable to install app"
-- 10 or more `xcodebuild` processes older than 30 minutes
+- `xcodebuild` processes left over from builds that should have finished
 
 ### Environment Diagnostics
 - Checks for running `xcodebuild`, Simulator, and Device Hub processes
@@ -63,10 +63,6 @@ Questions you can ask your assistant that will draw from this skill:
 - Predicted issues (Xcode 27): inline markers that appear before you build and are not yet confirmed failures
 - Where crash logs live, and how to symbolicate them
 - Screenshot checks in the simulator after a fix
-
-### Time Cost (Estimates)
-- 2–5 minutes: environment cleanup
-- 30–120 minutes: debugging code when the problem is the environment
 
 ## Key Pattern
 

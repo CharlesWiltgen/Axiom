@@ -7,8 +7,6 @@ These patterns use NWConnection with completion handlers, which remains supporte
 
 **Use when** Maintaining NWConnection code, need TLS encryption, can't use async/await yet
 
-**Time cost** 10-15 minutes
-
 ### GOOD: NWConnection with Completion Handlers
 
 ```swift
@@ -114,8 +112,6 @@ final class Client {
 
 **Use when** Sending multiple UDP datagrams efficiently, need fewer syscalls per datagram
 
-**Time cost** 10-15 minutes
-
 **Background** Traditional UDP sockets send one datagram per syscall. If you're sending 100 small packets, that's 100 context switches. Batching reduces this to ~1 syscall.
 
 ### BAD: Individual UDP Sends (High CPU)
@@ -192,8 +188,6 @@ func receiveFrames() {
 ## Pattern 2c: NWListener
 
 **Use when** Need to accept incoming connections, building servers or peer-to-peer apps
-
-**Time cost** 20-25 minutes
 
 ### BAD: Manual Socket Listening
 ```swift
@@ -308,8 +302,6 @@ func handleClient(_ connection: NWConnection) {
 ## Pattern 2d: Network Discovery
 
 **Use when** Discovering services on local network (Bonjour), building peer-to-peer apps
-
-**Time cost** 25-30 minutes
 
 ### BAD: Hardcoded IP Addresses
 ```swift

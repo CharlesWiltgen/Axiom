@@ -46,9 +46,9 @@ Questions you can ask your assistant that will draw from this skill:
 - First-run approval: why the first `openurl` for a scheme delivers nothing until you accept an `Open in "<YourApp>"?` alert, and how to pre-approve the scheme
 - Screenshot capture with `/axiom:screenshot` and the simulator-tester agent
 
-### Time Savings
-- Without debug links: 2–3 minutes per test iteration
-- With debug links: about 45 seconds per iteration (60–75% faster)
+### Faster Iteration
+- Without debug links: tap through to the screen after every rebuild
+- With debug links: open it directly, in the state you need
 
 ## Key Pattern
 

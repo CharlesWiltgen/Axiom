@@ -860,7 +860,7 @@ override func serviceExtensionTimeWillExpire() {
 2. Check that the token came from a TestFlight or App Store build, which use the production environment (a token from a development-signed Xcode build works only on the sandbox endpoint)
 3. If using FCM, verify the APNs authentication key (.p8) is uploaded to Firebase Console
 
-**Push-back template**: "Before filing a radar, let me verify our token/environment configuration. This is the number one cause of 'works in dev, not production' and takes 5 minutes to check."
+**Push-back template**: "Before filing a radar, let me verify our token/environment configuration. A sandbox/production mismatch produces exactly 'works in dev, not production', and it's quick to check."
 
 ### Scenario 3: "Just Send Everything as Time Sensitive"
 

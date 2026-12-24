@@ -11,7 +11,7 @@ tvOS shares UIKit and SwiftUI with iOS but diverges in critical ways that catch 
 
 ### tvOS Porting Triage
 
-Before shipping a tvOS port, verify these five areas — they account for 90% of tvOS-specific bugs:
+Before shipping a tvOS port, verify these five areas, where iOS assumptions break on tvOS:
 
 | Area | Check | Section |
 |------|-------|---------|
@@ -61,7 +61,7 @@ If ANY of these appear, STOP:
 
 ## 1. Focus Engine vs @FocusState
 
-tvOS has two focus systems that must coexist. This is the #1 source of confusion for iOS developers.
+tvOS has two focus systems that must coexist. `@FocusState` alone, which is enough on iOS, isn't enough here.
 
 ### The Dual System
 
@@ -306,7 +306,7 @@ let panGesture = UIPanGestureRecognizer(target: self, action: #selector(handlePa
 
 ## 3. Storage Constraints
 
-**This is the most dangerous iOS assumption on tvOS.** The only local storage tvOS guarantees to persist is `UserDefaults`, which is capped (see Size Limits). The directories below all exist — the question the table answers is which of them you can rely on, and the answer is none of them: when space is low and your app is not running, the system can delete their contents. Skipping iCloud integration means 2-3 weeks debugging intermittent "data disappears" bugs that only happen on real devices between app launches.
+**Don't assume local files persist on tvOS.** The only local storage tvOS guarantees to persist is `UserDefaults`, which is capped (see Size Limits). The directories below all exist — the question the table answers is which of them you can rely on, and the answer is none of them: when space is low and your app is not running, the system can delete their contents. Without iCloud, user data can disappear between launches, intermittently and with no error.
 
 From Apple's (now-retired) App Programming Guide for tvOS: "Every app developed for the new Apple TV **must be able to store data in iCloud** and retrieve it in a way that provides a great customer experience." That sentence dates from 2017 and states the consequence of purgeable storage rather than a submission rule — but the design implication is unchanged: the app that works with zero local data is the app that survives tvOS.
 
@@ -679,9 +679,9 @@ func handleMenuPress(in state: PlayerState) -> PlayerState {
 
 ## 9. Network Differences
 
-### IPv6 Priority
+### IPv6
 
-Apple TV strongly prefers IPv6. All App Store apps must support IPv6-only networks (DNS64/NAT64). If your backend is IPv4-only, connections may be slower or fail on some networks.
+All App Store apps must support IPv6-only networks (DNS64/NAT64). Connect by host name, not by IPv4 address: an IPv4-only backend is then still reachable through DNS64/NAT64, and a hard-coded IPv4 address may not be.
 
 ### Device Performance Variance
 
@@ -730,9 +730,7 @@ extension View {
 
 ### Simulator Limitations
 
-- Simulator does not accurately simulate Focus Engine behavior
-- Always test focus navigation on a real Apple TV device
-- Simulator keyboard input != Siri Remote input
+- Simulator keyboard input != Siri Remote input, so test focus navigation on a real Apple TV with its remote
 - Performance profiling must happen on device (especially Apple TV 4K 2nd gen, the oldest tvOS 27 device)
 
 ---

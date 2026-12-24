@@ -40,7 +40,7 @@ Use this skill when:
 - Scale-mode selection, and the resizable-window strategy (iOS 27): extend the world with `.resizeFill` + `didChangeSize`, or letterbox with `.aspectFit`, with resize-throttling guidance
 
 ### Physics Engine
-- Bitmask discipline (the #1 source of SpriteKit bugs)
+- Bitmask discipline (a wrong mask fails silently)
 - PhysicsCategory struct pattern for named bitmasks
 - Contact detection with delegate pattern
 - Body types: dynamic volume, static volume, edge

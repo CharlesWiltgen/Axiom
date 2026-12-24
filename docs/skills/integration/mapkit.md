@@ -26,7 +26,7 @@ Use this skill when:
 - SwiftUI Map vs MKMapView decision tree
 - Annotation strategy by count (direct, clustering, server-side)
 - Search and directions implementation patterns
-- 8 anti-patterns with time costs
+- 8 anti-patterns and their consequences
 - Core Location integration gotchas
 - 3 pressure scenarios for common mistakes
 - Pre-release checklist

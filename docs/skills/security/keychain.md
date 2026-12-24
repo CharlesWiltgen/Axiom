@@ -32,7 +32,7 @@ Use this skill when:
 - Biometric and passcode access control, `LAContext` reuse, and the iPhone Mirroring caveat
 - Access groups for app extensions and multi-app sharing, and the Team ID prefix traps
 - Mac keychain differences, and why to use the data protection keychain
-- Anti-patterns with time costs: tokens in `UserDefaults`, wrapper libraries, delete-then-re-add, `WhenUnlocked` for background reads, and trusting the Simulator
+- Anti-patterns: tokens in `UserDefaults`, wrapper libraries, delete-then-re-add, `WhenUnlocked` for background reads, and trusting the Simulator
 - Pressure scenarios for common deadline shortcuts: "store it in UserDefaults for now", deleting the item on any error, and adopting a wrapper library
 
 ## Documentation Scope

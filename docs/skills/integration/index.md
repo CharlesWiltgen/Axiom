@@ -510,7 +510,7 @@ Map implementation patterns for SwiftUI and UIKit:
 - **SwiftUI `Map` or `MKMapView`** – A decision tree based on your requirements
 - **Annotation strategy** – Direct, clustered, or server-side, by annotation count
 - **Search and directions** – `MKLocalSearch`, `MKLocalSearchCompleter`, and `MKDirections`
-- **8 anti-patterns** – Common mistakes and their time costs
+- **8 anti-patterns** – Common mistakes and their consequences
 
 **When to use:** Adding maps, annotations, search, or directions, or debugging map issues
 

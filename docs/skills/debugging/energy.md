@@ -140,7 +140,7 @@ This page documents the `energy` skill in the `axiom-performance` suite. Your as
 
 ## Related
 
-- [energy-diag](/diagnostic/energy-diag) – Symptom-based decision trees with time-cost analysis
+- [energy-diag](/diagnostic/energy-diag) – Symptom-based decision trees
 - [energy-ref](/reference/energy-ref) – API reference with complete code examples from WWDC
 - [energy-auditor](/agents/energy-auditor) – Scans your code for timer, polling, location, animation, and background-mode anti-patterns; run it with [`/axiom:audit energy`](/commands/debugging/audit-energy)
 - [performance-profiling](/skills/debugging/performance-profiling) – Choosing and using other Instruments templates

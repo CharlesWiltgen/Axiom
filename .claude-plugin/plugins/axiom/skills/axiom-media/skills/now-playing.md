@@ -1,7 +1,7 @@
 
 # Now Playing Integration Guide
 
-**Purpose**: Prevent the 4 most common Now Playing issues: info not appearing, commands not working, artwork problems, and state sync issues
+**Purpose**: Prevent four common Now Playing issues: info not appearing, commands not working, artwork problems, and state sync issues
 
 **Swift Version**: Swift 6.0+
 
@@ -190,8 +190,6 @@ Now Playing not working? (MediaPlayer path — MPNowPlayingInfoCenter / MPRemote
 
 ## Pattern 1: AVAudioSession Configuration (Info Not Appearing)
 
-**Time cost**: 10-15 minutes
-
 ### Symptom
 - Now Playing info never appears on Lock Screen
 - Info appears briefly then disappears on lock
@@ -267,8 +265,6 @@ class PlayerService {
 ---
 
 ## Pattern 2: Remote Command Registration (Commands Not Working)
-
-**Time cost**: 15-20 minutes
 
 ### Symptom
 - Play/pause buttons grayed out
@@ -364,8 +360,6 @@ class PlayerService {
 ---
 
 ## Pattern 3: Artwork Configuration (Artwork Problems)
-
-**Time cost**: 15-25 minutes
 
 ### Symptom
 - Artwork never appears (generic placeholder)
@@ -474,8 +468,6 @@ class NowPlayingService {
 ---
 
 ## Pattern 4: Playback State Synchronization (State Sync Issues)
-
-**Time cost**: 10-20 minutes
 
 ### Symptom
 - Control Center shows "Playing" when actually paused
@@ -594,8 +586,6 @@ class NowPlayingService {
 ---
 
 ## Pattern 5: MPNowPlayingSession (Recommended Approach)
-
-**Time cost**: 20-30 minutes
 
 ### When to Use MPNowPlayingSession
 - Using AVPlayer for playback
@@ -746,7 +736,7 @@ For MusicKit-specific integration patterns and hybrid app examples, see `skills/
 - You're 2 hours from code freeze
 
 #### Rationalization Traps (DO NOT)
-1. *"Just tell users not to use Apple Music"* - Unacceptable UX, will get 1-star reviews
+1. *"Just tell users not to use Apple Music"* - Unacceptable UX: playing music is why they're here
 2. *"Force our app to always be Now Playing"* - Impossible, system controls eligibility
 3. *"File a bug with Apple"* - Won't help before launch
 
@@ -756,7 +746,7 @@ Your app loses eligibility because:
 - Not calling `becomeActiveIfPossible()` when returning to foreground
 - AVAudioSession deactivated when backgrounded
 
-#### Systematic Fix (30 minutes)
+#### Systematic Fix
 
 ```swift
 // 1. Remove mixWithOthers
@@ -809,7 +799,7 @@ NotificationCenter.default.addObserver(
 To PM: Found root cause - our audio session config allowed Apple Music to take over.
 Fix implemented: 3 changes to audio session handling.
 Testing: Verified fix with Apple Music, Spotify, phone calls.
-ETA: 20 more minutes for full regression test.
+ETA: [your estimate] for full regression test.
 
 To QA: Please test this flow:
 1. Play audio in our app
@@ -817,11 +807,6 @@ To QA: Please test this flow:
 3. Return to our app, tap play
 4. Lock screen should show OUR controls
 ```
-
-#### Time Saved
-- 2-3 hours of debugging speculation
-- Launch delay avoided
-- QA confidence restored
 
 ---
 
@@ -840,7 +825,7 @@ Multiple artwork sources racing:
 
 All three complete at different times, each updating Now Playing
 
-#### Fix (20 minutes)
+#### Fix
 
 ```swift
 // ✅ Single-source-of-truth with cancellation
@@ -886,37 +871,32 @@ Solution: Task cancellation + priority order (embedded > cached > remote).
 Testing: Verified with 10 track changes, zero flicker.
 ```
 
-#### Time Saved
-- 1-2 hours investigating image caching
-- Designer approval unblocked
-- Professional UX restored
-
 ---
 
 ## Common Gotchas
 
-| Symptom | Cause | Solution | Time to Fix |
-|---------|-------|----------|-------------|
-| Info never appears | Missing background mode | Add `audio` to UIBackgroundModes in Info.plist | 2 min |
-| Info never appears | AVAudioSession not activated | Call `setActive(true)` before playback | 5 min |
-| Info never appears | No command handlers | Add target to at least one command | 10 min |
-| Info never appears | Using `.mixWithOthers` | Remove .mixWithOthers option | 5 min |
-| Commands grayed out | `isEnabled` explicitly set to `false` | Set `command.isEnabled = true` (registering a target enables it by default) | 5 min |
-| Commands don't respond | Handler returns wrong status | Return `.success` from handler | 5 min |
-| Commands don't respond | Using shared command center with MPNowPlayingSession | Use `session.remoteCommandCenter` instead | 10 min |
-| Skip buttons show 10s instead of your interval | `preferredIntervals` left at its `[10]` default | Set `skipCommand.preferredIntervals = [15.0]` | 5 min |
-| Artwork never appears | `MPMediaItemPropertyArtwork` key not set | Set it to an `MPMediaItemArtwork` | 15 min |
-| Artwork flickers | Multiple rapid updates | Single source of truth with cancellation | 20 min |
-| Wrong play/pause state | Using `playbackState` property | Use `playbackRate` (1.0 = playing, 0.0 = paused) | 10 min |
-| Progress bar stuck | Not updating on seek | Update `elapsedPlaybackTime` after seek completes | 10 min |
-| Progress bar jumps | Updating elapsed on timer | Don't update on timer; system infers from rate | 10 min |
-| Loses Now Playing to other apps | Session not reactivated on foreground | Call `becomeActiveIfPossible()` on foreground | 15 min |
-| `playbackState` doesn't work | iOS-only app | `playbackState` applies on macOS only; use `playbackRate` on iOS | 10 min |
-| Siri skip ignores preferredIntervals | Hardcoded interval in handler | Use `event.interval` from MPSkipIntervalCommandEvent | 5 min |
-| **CarPlay**: App doesn't appear | Missing entitlement | Add `com.apple.developer.carplay-audio` to entitlements | 5 min |
-| **CarPlay**: Custom buttons don't appear | Configured at wrong time | Configure at `templateApplicationScene(_:didConnect:)` | 5 min |
-| **MusicKit**: Now Playing wrong | Overwriting automatic data | Don't set `nowPlayingInfo` when using ApplicationMusicPlayer | 5 min |
-| **NowPlaying** `OS27`: erratic metadata or commands | A `MediaSession` alongside `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` calls — undefined behavior per Apple | One API per process for local playback; delete the MediaPlayer calls on the 27 path | 15 min |
+| Symptom | Cause | Solution |
+|---------|-------|----------|
+| Info never appears | Missing background mode | Add `audio` to UIBackgroundModes in Info.plist |
+| Info never appears | AVAudioSession not activated | Call `setActive(true)` before playback |
+| Info never appears | No command handlers | Add target to at least one command |
+| Info never appears | Using `.mixWithOthers` | Remove .mixWithOthers option |
+| Commands grayed out | `isEnabled` explicitly set to `false` | Set `command.isEnabled = true` (registering a target enables it by default) |
+| Commands don't respond | Handler returns wrong status | Return `.success` from handler |
+| Commands don't respond | Using shared command center with MPNowPlayingSession | Use `session.remoteCommandCenter` instead |
+| Skip buttons show 10s instead of your interval | `preferredIntervals` left at its `[10]` default | Set `skipCommand.preferredIntervals = [15.0]` |
+| Artwork never appears | `MPMediaItemPropertyArtwork` key not set | Set it to an `MPMediaItemArtwork` |
+| Artwork flickers | Multiple rapid updates | Single source of truth with cancellation |
+| Wrong play/pause state | Using `playbackState` property | Use `playbackRate` (1.0 = playing, 0.0 = paused) |
+| Progress bar stuck | Not updating on seek | Update `elapsedPlaybackTime` after seek completes |
+| Progress bar jumps | Updating elapsed on timer | Don't update on timer; system infers from rate |
+| Loses Now Playing to other apps | Session not reactivated on foreground | Call `becomeActiveIfPossible()` on foreground |
+| `playbackState` doesn't work | iOS-only app | `playbackState` applies on macOS only; use `playbackRate` on iOS |
+| Siri skip ignores preferredIntervals | Hardcoded interval in handler | Use `event.interval` from MPSkipIntervalCommandEvent |
+| **CarPlay**: App doesn't appear | Missing entitlement | Add `com.apple.developer.carplay-audio` to entitlements |
+| **CarPlay**: Custom buttons don't appear | Configured at wrong time | Configure at `templateApplicationScene(_:didConnect:)` |
+| **MusicKit**: Now Playing wrong | Overwriting automatic data | Don't set `nowPlayingInfo` when using ApplicationMusicPlayer |
+| **NowPlaying** `OS27`: erratic metadata or commands | A `MediaSession` alongside `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` calls — undefined behavior per Apple | One API per process for local playback; delete the MediaPlayer calls on the 27 path |
 
 ---
 
@@ -981,8 +961,6 @@ MediaPlayer path. On the NowPlaying path, Before Implementing, AVAudioSession Se
 ---
 
 ## Pattern 8: Animated Artwork
-
-**Time cost**: 20-40 minutes
 
 Full-screen animated Lock Screen artwork comes from `MPMediaItemAnimatedArtwork`. Apple opened this API to all third-party audio apps — music, audiobooks, podcasts, anything with motion-friendly cover art.
 

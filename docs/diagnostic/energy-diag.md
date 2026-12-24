@@ -84,16 +84,16 @@ Record Power Profiler during the action and note which subsystem spikes. A CPU s
 
 ### Common Quick Fixes
 
-| Finding | Fix | Time |
-|---------|-----|------|
-| Timer without tolerance | Add `.tolerance = 0.1` | 1 min |
-| `VStack` with a large `ForEach` | Change to `LazyVStack` | 1 min |
-| `allowsExpensiveNetworkAccess = true` | Set to `false` | 1 min |
-| Missing `stopUpdatingLocation` | Add the stop call | 2 min |
-| Audio session always active | Add `setActive(false)` | 5 min |
-| Off-screen `CADisplayLink` at a high frame rate | Cap it with `preferredFrameRateRange`, or pause it off-screen | 5 min |
-| No Dark Mode | Add asset variants | 30 min |
-| Polling on a timer | Convert to push notifications | 2–4 hours |
+| Finding | Fix |
+|---------|-----|
+| Timer without tolerance | Add `.tolerance = 0.1` |
+| `VStack` with a large `ForEach` | Change to `LazyVStack` |
+| `allowsExpensiveNetworkAccess = true` | Set to `false` |
+| Missing `stopUpdatingLocation` | Add the stop call |
+| Audio session always active | Add `setActive(false)` |
+| Off-screen `CADisplayLink` at a high frame rate | Cap it with `preferredFrameRateRange`, or pause it off-screen |
+| No Dark Mode | Add asset variants |
+| Polling on a timer | Convert to push notifications |
 
 After shipping a fix, confirm it in the field with MetricKit by comparing against a pre-fix baseline; a clean local trace says nothing about real users.
 

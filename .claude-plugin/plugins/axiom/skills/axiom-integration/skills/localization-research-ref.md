@@ -262,14 +262,14 @@ You probably don't need a TMS when:
 
 ### Tool Comparison
 
-| Tool | `.xcstrings` support | Translation memory | Notes |
-|------|---------------------|--------------------|-------|
-| **Crowdin** | Native | Yes | Strong collaboration UI, generous free tier for open source |
-| **Lokalise** | Native | Yes | Best-in-class API, good for CI integration |
-| **Phrase** | Native | Yes | Strong glossary/termbase features, VoiceOver i18n guide |
-| **SimpleLocalize** | Native | Yes | Lighter weight, simpler pricing |
+| Tool | `.xcstrings` support | Translation memory |
+|------|---------------------|--------------------|
+| **Crowdin** | Native | Yes |
+| **Lokalise** | Native | Yes |
+| **Phrase** | Native | Yes |
+| **SimpleLocalize** | Native | Yes |
 
-All four import `.xcstrings` directly (no conversion step). State handling differs: Phrase, for example, maps states to its own and back on export. Xcode's serialized `state` values are `new`, `needs_review`, `translated` and `machine_translated`; staleness is a separate `extractionState` (`stale`), not a `state`. Verify with your chosen tool's current docs before committing to a round-trip workflow.
+Compare their pricing, API and glossary features on your own project. All four import `.xcstrings` directly (no conversion step). State handling differs: Phrase, for example, maps states to its own and back on export. Xcode's serialized `state` values are `new`, `needs_review`, `translated` and `machine_translated`; staleness is a separate `extractionState` (`stale`), not a `state`. Verify with your chosen tool's current docs before committing to a round-trip workflow.
 
 ### Round-Trip Workflow
 

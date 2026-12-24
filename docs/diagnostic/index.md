@@ -15,7 +15,7 @@ Systematic diagnostics for production issues with mandatory workflows and pressu
 | [**core-data-diag**](./core-data-diag) | Schema migrations, thread-confinement, N+1 queries — Core Data diagnostics with production crisis defense |
 | [**core-location-diag**](./core-location-diag) | Location updates not arriving, background location broken, authorization denied, geofence not triggering — Core Location diagnostics |
 | [**coreml-diag**](./coreml-diag) | Core ML load errors, slow inference, memory growth, accuracy loss after compression |
-| [**energy-diag**](./energy-diag) | Battery drain, device hot, background drain, cellular usage — symptom-based decision trees with time-cost analysis |
+| [**energy-diag**](./energy-diag) | Battery drain, device hot, background drain, cellular usage — symptom-based decision trees |
 | [**foundation-models-adapters-diag**](./foundation-models-adapters-diag) | Adapter not found, invalid adapter name, tool calls that go silent from an adapter, context window over-consumed, accuracy drops — Foundation Models custom adapter diagnostics, including the adapter runtime's obsoletion in 27 |
 | [**foundation-models-diag**](./foundation-models-diag) | Context exceeded, guardrail violations, slow generation — Foundation Models diagnostics with production crisis defense |
 | [**foundation-models-evaluations-diag**](./foundation-models-evaluations-diag) | Metrics reading -1, pass rates that rise when harder samples are added, green suites that measured nothing — Evaluations framework diagnostics |

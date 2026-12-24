@@ -202,7 +202,7 @@ Building the suite: see `axiom-ai (skills/foundation-models-evaluations.md)` for
 
 **Correct action**: Keep the attempts they wrote. Those are your seed samples. Turn them into an `Evaluation` with a safety `Metric` gated at 100% and a `disallowed:` trajectory expectation on the side-effectful tools, then run it in CI on every prompt or model change.
 
-**Push-back template**: "The day of red-teaming wasn't wasted — it's the seed dataset. Encoding it as an eval takes a few hours and turns a one-off into a gate that re-runs on every change and every model update."
+**Push-back template**: "The day of red-teaming wasn't wasted — it's the seed dataset. Encoding it as an eval turns a one-off into a gate that re-runs on every change and every model update."
 
 ### Scenario: "The confirmation sheet is annoying — skip it for the demo"
 

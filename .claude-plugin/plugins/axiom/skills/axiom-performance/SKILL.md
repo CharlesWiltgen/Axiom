@@ -85,7 +85,7 @@ Use this router when:
 **Corpus/aggregate hang triage (Sentry, ASC)** → `axiom-shipping (skills/production-triage.md)` + `triage-analyzer` agent
 - Multiple grouped hang reports from an aggregator, not a single .ips file
 - Classify `anr_idle_runloop` vs `anr_main_thread_block` across the corpus
-- Flag suspension/idle-runloop false-positives (the #1 hang by user count is often noise)
+- Flag likely suspension/idle-runloop noise for review, never for dismissal (a real, growing hang can have the same shape)
 - Cluster into root-cause families and rank by impact
 
 ### App Launch
@@ -97,7 +97,7 @@ Use this router when:
 - App Launch instrument workflow, `dyld Activity`, measurement hygiene
 - Pre-main fixes: linkage strategy (static vs dynamic vs mergeable, `MERGED_BINARY_TYPE`/`MERGEABLE_LIBRARY`), `+load`, main-thread deferral, priority inversion
 - `XCTApplicationLaunchMetric` regression test, `MXAppLaunchMetric` field histograms, custom "app is interactive" signpost
-- Push-notification launch path (tap→first pixel / tap→interactive targets)
+- Push-notification launch path
 
 ### Energy Issues
 
@@ -111,7 +111,7 @@ Use this router when:
 - "App at top of Battery Settings"
 - "Device gets hot"
 - "Background battery drain"
-- Time-cost analysis for each path
+- What each diagnostic approach can and can't show
 
 **API reference with code** → See skills/energy-ref.md
 - Complete WWDC code examples
@@ -222,7 +222,7 @@ Use this router when:
 
 | Thought | Reality |
 |---------|---------|
-| "I know it's a memory leak, let me find it" | Memory leaks have 6 patterns. memory-debugging diagnoses the right one in 15 min vs 2 hours. |
+| "I know it's a memory leak, let me find it" | Memory leaks have 6 patterns. memory-debugging diagnoses the right one. |
 | "I'll just run Time Profiler" | Wrong Instruments template wastes time. performance-profiling selects the right tool first. |
 | "Battery drain is probably the network layer" | Energy issues have 8 distinct anti-patterns (timers, polling, location, animation, background modes, network, GPU, disk I/O). energy skill diagnoses the actual cause. |
 | "App feels slow, I'll optimize later" | Performance issues compound. Profiling now saves exponentially more time later. |
@@ -234,7 +234,7 @@ Use this router when:
 | "Resume from the app switcher is slow too" | Resume isn't a launch — never measure it as one. app-launch distinguishes cold/warm/hot/notification and how to reproduce each. |
 | "Too many frameworks — I'll just statically link everything" | Static copies the library into every binary that links it (app + each extension), duplicates its global state, and breaks on Obj-C categories without `-ObjC`. app-launch has the static/dynamic/mergeable tradeoff and the `dyld Activity` check that tells you whether pre-main is even your problem. |
 | "UI locks up when network requests finish — that's slow" | Multiple callbacks completing at once = main thread contention = concurrency issue. Cross-route to axiom-concurrency. |
-| "I'll just add print statements to debug this" | Print-debug cycles cost 3-5 min each (build + run + reproduce). An LLDB breakpoint costs 30 seconds. axiom-build (skills/lldb.md) has the commands. |
+| "I'll just add print statements to debug this" | Every print-debug cycle is another build, run and reproduce. An LLDB breakpoint needs no rebuild. axiom-build (skills/lldb.md) has the commands. |
 | "I can't see what the app is logging" | xclog captures print() + os_log from the simulator with structured JSON. `/axiom:console`. |
 | "I'll hand-parse this .ips JSON to see the top frame" | axsym parses, discovers dSYMs, symbolicates, and categorizes in one call — structured JSON with pattern_tag. `/axiom:analyze-crash`. |
 | "I'll just use Timer.scheduledTimer, it's simpler" | Timer stops during scrolling (`.default` mode), retains its target (leak). axiom-integration (skills/timer-patterns.md) has the decision tree. |
