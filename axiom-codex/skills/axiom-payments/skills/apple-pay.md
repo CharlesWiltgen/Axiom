@@ -22,7 +22,7 @@ Customer → Merchant App → Merchant Server → PSP → Acquirer → Network �
 
 ## Pre-Flight Checklist (MIG pp.4–9)
 
-Run this before writing any PassKit code. Skipping any item produces silent failures that surface only at sandbox or production.
+Review these requirements before writing PassKit code. Leave account, certificate and provisioning changes to the authorized owner. Troubleshooting alone doesn't authorize changes.
 
 | Step | Owner | What |
 |------|-------|------|
@@ -35,11 +35,11 @@ Run this before writing any PassKit code. Skipping any item produces silent fail
 
 ### Cert renewal — the create-but-don't-activate workflow (MIG p.9)
 
-Renewal is a **two-stage** operation. Most production outages around Apple Pay come from skipping the staging:
+Renewal is a **two-stage** operation. **Activation is irreversible** (Apple TN3206). Confirm the merchant ID, certificate and approved cutover with the account owner and PSP.
 
 1. Generate the new Payment Processing Certificate before the old one expires (**create**).
 2. Coordinate with your PSP. Wait until both sides are ready.
-3. Click **Activate** in the Apple Developer portal at the agreed cutover time.
+3. The authorized operator selects **Activate** at the agreed cutover. Keep the previous private key available during propagation until the old `publicKeyHash` stops appearing.
 
 > "This prepares your replacement certificate but doesn't activate it immediately. Work with your PSP to choose the best time to switch over to the renewed certificate, and when you are both ready, press the 'activate' button next to the certificate in the Apple Developer Portal." — MIG p.9
 
@@ -246,14 +246,14 @@ Keep the auth call fast — the system aborts if you stall. If your server is sl
 
 ### Order tracking handoff (WWDC22)
 
-Set `PKPaymentOrderDetails` on the result to hand off post-purchase tracking to Wallet's Orders surface (see `wallet-orders.md`):
+After payment succeeds, set `PKPaymentOrderDetails` from `order`, your authenticated checkout response. The server supplies a unique order ID, the expected HTTPS service URL (decoded as `URL`) and a random token for that order alone. Use the same values as the signed package (see `wallet-orders.md`). Never hardcode or log the token.
 
 ```swift
 let orderDetails = PKPaymentOrderDetails(
-    orderTypeIdentifier: "order.com.example.shop",
-    orderIdentifier: "ORD-12345",
-    webServiceURL: URL(string: "https://orders.example.com")!,
-    authenticationToken: "shared-secret-for-this-order"
+    orderTypeIdentifier: order.orderTypeIdentifier,
+    orderIdentifier: order.orderIdentifier,
+    webServiceURL: order.webServiceURL,
+    authenticationToken: order.authenticationToken
 )
 let result = PKPaymentAuthorizationResult(status: .success, errors: nil)
 result.orderDetails = orderDetails   // set as property; not an init parameter
@@ -285,7 +285,7 @@ If you must use a custom button (e.g. a generic "Pay" button on a page where mul
 | Use App Store Connect sandbox tester account; sign out of iCloud first | The sandbox-vs-prod boundary is at the iCloud account level. |
 | Use Apple-provided sandbox FPANs | Test cards available per region (US / UK / etc.). For OTP prompts, use `111111`. |
 | Sandbox transactions decline pre-fulfillment by design | This is not a bug. Sandbox is for flow validation, not order completion. |
-| **Test in production with real cards before launch** | The PSP test key won't match the production key. End-to-end with real money on real cards is the only valid pre-launch test. |
+| **Plan production verification with the payments team** | Sandbox keys don't verify the live path. A real charge needs explicit approval of the card, amount and refund plan. |
 | Test on multiple devices and browsers | Especially since WWDC24 added third-party browser support; web flows must work outside Safari. |
 | Map every PKPayment field to your order system | Phone numbers may have `+` prefix; ZIP may be ZIP+4; verify your fulfillment ingest. |
 
@@ -329,14 +329,14 @@ A clip's button surface and authorization flow are identical to a full app. Use 
 | Validating addresses against US-only rules in international flow | Rejects valid international addresses (UK postcodes, e.g.) | Tolerate variations; use `countryCode` to scope validation |
 | Requesting more contact fields than you need | Privacy issue + cart abandonment | Request only what fulfillment requires |
 | Trusting the client-built request total | The on-device `PKPaymentRequest` is attacker-controllable; a tampered total charges the wrong amount | Recompute and verify the order total server-side before authorizing |
-| Skipping the cert-renewal create-but-don't-activate workflow | Production transactions decrypt with wrong key during cutover | Coordinate activation with PSP; flip toggle at agreed time |
+| Skipping the cert-renewal create-but-don't-activate workflow | Production transactions decrypt with wrong key during cutover | Have the authorized owner coordinate activation with the PSP |
 | Using Enterprise Program account | Apple Pay is **not** available on Enterprise Program | Use Apple Developer Program (paid, $99/year) |
 
 ## Pre-Launch Checklist (MIG p.22)
 
 - [ ] Apple Pay button visible on every device + browser combination you support
 - [ ] Sandbox flow exercised end-to-end (decline expected — that's correct)
-- [ ] Production flow exercised with real cards on real devices (success expected)
+- [ ] Payments team verified the live flow under an approved test plan
 - [ ] All PKPayment contact fields mapped to your order management system
 - [ ] Phone number format variations handled (with/without `+`, with/without country code, with/without spaces)
 - [ ] Address format variations handled across countries you ship to

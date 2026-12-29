@@ -405,11 +405,7 @@ Compiles the adapter to the device-specific form and caches the result across la
 
 ### removeObsoleteAdapters()
 
-```swift
-try SystemLanguageModel.Adapter.removeObsoleteAdapters()
-```
-
-Removes adapter asset packs that no longer match any current base-model version. **Call at app launch** and after OS upgrades. Without this, obsolete adapter packs occupy storage indefinitely at ~160 MB per pack. It is unavailable inside an `if #available(iOS 27, …)` branch; there, remove the `fmadapter-` packs with `AssetPackManager.shared.remove(assetPackWithID:)` (see Runtime below).
+On 26, this removes all adapter packs for the app that no longer match a current base model. Each can occupy ~160 MB. Use it only during planned maintenance when that entire scope is intended. On 27+ the method is unavailable. Select exact retired IDs from the app's release inventory instead (see Runtime below).
 
 ### compatibleAdapterIdentifiers(name:)
 
@@ -620,9 +616,6 @@ final class AdapterLifecycle {
             return LanguageModelSession()
         }
 
-        // Clean up adapters that don't match this OS.
-        try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
-
         // Pick the compatible variant.
         let ids = SystemLanguageModel.Adapter
             .compatibleAdapterIdentifiers(name: name)
@@ -655,17 +648,16 @@ final class AdapterLifecycle {
         }
     }
 
-    func handleOSUpgrade() async throws {
+    // Explicit maintenance only. Supply retired IDs from the app's own release inventory.
+    func handleOSUpgrade(retiredPackIDs: Set<String>, removeAllObsoleteOn26: Bool = false) async throws {
         if #available(iOS 27, macOS 27, visionOS 27, *) {
-            // removeObsoleteAdapters() is unavailable on 27 — remove the 26 packs directly.
             for pack in try await AssetPackManager.shared.manifest.assetPacks
-            where pack.id.hasPrefix("fmadapter-") {
-                try? await AssetPackManager.shared.remove(assetPackWithID: pack.id)
+            where retiredPackIDs.contains(pack.id) {
+                try await AssetPackManager.shared.remove(assetPackWithID: pack.id)
             }
-        } else {
-            try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
+        } else if removeAllObsoleteOn26 {
+            try SystemLanguageModel.Adapter.removeObsoleteAdapters()
         }
-        try await AssetPackManager.shared.checkForUpdates()
     }
 }
 ```

@@ -179,6 +179,8 @@ extension SyncManager: CKSyncEngineDelegate {
 
 ### Basic Operations
 
+Use a dedicated Development container and disposable test records. Confirm the container, environment and database before a write. Never run examples against live records as a diagnostic step.
+
 ```swift
 // ✅ Container and database
 let container = CKContainer.default()
@@ -192,10 +194,10 @@ record["isCompleted"] = false
 record["dueDate"] = Date()
 
 // ✅ Save record
-_ = try await privateDatabase.save(record)
+let saved = try await privateDatabase.save(record)
 
-// ✅ Fetch record
-let recordID = CKRecord.ID(recordName: "task-123")
+// ✅ Fetch the record created by this example
+let recordID = saved.recordID
 let fetchedRecord = try await privateDatabase.record(for: recordID)
 
 // ✅ Query records
@@ -204,23 +206,25 @@ let query = CKQuery(recordType: "Task", predicate: predicate)
 let (matchResults, _) = try await privateDatabase.records(matching: query)
 
 for result in matchResults {
-    if case .success(let record) = result.1 {
-        print("Task: \(record["title"] as? String ?? "")")
+    if case .success(let task) = result.1, task.recordID == recordID {
+        print("Found the test record")
     }
 }
 
-// ✅ Delete record
+// ✅ Clean up only the record created above
 try await privateDatabase.deleteRecord(withID: recordID)
 ```
 
 ### Update Record
 
+Run this example before cleanup. For batch operations, use only records and IDs created for the test.
+
 ```swift
-// ✅ Fetch-then-modify-then-save (prevents serverRecordChanged errors)
-let record = try await privateDatabase.record(for: recordID)
-record["title"] = "Updated title"
-record["isCompleted"] = true
-_ = try await privateDatabase.save(record)
+// ✅ Fetch a current change tag before modifying the test record
+let current = try await privateDatabase.record(for: recordID)
+current["title"] = "Updated title"
+current["isCompleted"] = true
+_ = try await privateDatabase.save(current)
 
 // ✅ Batch modify (save + delete in one operation)
 let (saveResults, deleteResults) = try await privateDatabase.modifyRecords(
@@ -581,9 +585,9 @@ A public-database query subscription with `shouldSendContentAvailable` lets a se
 
 ## CloudKit Web Services (Server-to-Server)
 
-A backend writes to the public database with a server-to-server key: generate a P-256 key (`openssl ecparam -name prime256v1 -genkey -noout -out eckey.pem`) and register its public key in CloudKit Console. For every request:
+A P-256 server-to-server key can authorize writes to the public database. Keep the private key in the backend's secret store and register only its public key in CloudKit Console. Test signing with a fixture first. If a live check is needed, look up a known test record in Development. Production writes require explicit approval for the target and record changes.
 
-1. Sign `[ISO8601 date, no milliseconds]:[base64 SHA-256 of the body]:[subpath]` with ECDSA/SHA-256. The subpath is the URL without `https://api.apple-cloudkit.com` — `/database/1/iCloud.com.example.App/production/public/records/modify`
+1. Sign `[ISO8601 date, no milliseconds]:[base64 SHA-256 of the body]:[subpath]` with ECDSA/SHA-256. The subpath is the URL without `https://api.apple-cloudkit.com` — `/database/1/iCloud.com.example.App/development/public/records/lookup`
 2. Send `X-Apple-CloudKit-Request-KeyID`, `X-Apple-CloudKit-Request-ISO8601Date` (the same date string), and `X-Apple-CloudKit-Request-SignatureV1` (base64 of the DER signature). A signed request is valid for 10 minutes
 
 **The signature must be DER.** OpenSSL, Node's `crypto.sign`, and Swift Crypto's `derRepresentation` produce DER. Web Crypto's `crypto.subtle.sign` (Cloudflare Workers, Deno, browsers) returns the raw 64-byte `r‖s` form, so convert it before base64-encoding. A signature CloudKit rejects comes back as 401 `AUTHENTICATION_FAILED`:

@@ -184,11 +184,13 @@ Full measurements, the eviction boundary, and the one fix that covers both cycle
 
 ### Headless: Record and Read It With xcprof
 
+Obtain approval for the target and recording duration before capture. Keep privacy prompts enabled. Use an existing trace when approval is unavailable.
+
 Without the Instruments window, `xcprof` records the SwiftUI template and reads its SwiftUI and Time Profiler tables into JSON (`axiom-tools (skills/xcprof-ref.md)`; MCP clients: `axiom_xcprof_record` with `template: "SwiftUI"`, `attach`, `timeLimit` and, for a device, `device`; then `axiom_xcprof_analyze`). The `performance-profiler` agent (`/axiom-profile`) runs these steps for you. The same limits apply: a Release build on a Mac or a physical device, never the Simulator. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which.
 
 ```bash
-xcprof record --template SwiftUI --attach MyApp --time-limit 10s --no-prompt                       # Mac app
-xcprof record --template SwiftUI --device "<name|udid>" --attach MyApp --time-limit 10s --no-prompt # device
+xcprof record --template SwiftUI --attach MyApp --time-limit 10s                       # Mac app
+xcprof record --template SwiftUI --device "<name|udid>" --attach MyApp --time-limit 10s # device
 xcprof analyze "<trace>" --json   # 1–2 min; give the command a timeout of at least 5 min
 ```
 

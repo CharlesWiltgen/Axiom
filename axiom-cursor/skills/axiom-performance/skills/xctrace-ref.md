@@ -74,7 +74,7 @@ xcrun xctrace record --instrument 'CPU Profiler' --device 1A2B3C4D-5E6F-7890-ABC
 |------|-------------|
 | `--output <path>` | Output .trace file path |
 | `--time-limit <time>` | Recording duration (e.g., `10s`, `1m`, `500ms`) |
-| `--no-prompt` | Skip privacy warnings (use in automation) |
+| `--no-prompt` | Suppresses privacy warnings. Leave prompts enabled. |
 | `--append-run` | Add run to existing trace |
 | `--run-name <name>` | Name the recording run |
 | `--target-stdin <file>` | Feed a launched process's standard input from a file |
@@ -282,19 +282,21 @@ ps aux | grep MyApp
 
 ### CI/CD Integration
 
+Only record on a dedicated runner already authorized for the selected target. If a privacy prompt blocks capture, stop and have the owner record interactively. Keep raw traces private.
+
 ```bash
 #!/bin/bash
 # performance-test.sh
-
+set -eu
+: "${SIMULATOR_UDID:?Set the UDID of the dedicated test simulator}"
 APP_NAME="MyApp"
-TRACE_DIR="./traces"
+TRACE_DIR=$(mktemp -d)
+printf 'Private trace directory: %s\n' "$TRACE_DIR"
 TIME_LIMIT="30s"
 
-mkdir -p "$TRACE_DIR"
-
-# Boot simulator if needed, then launch the app
-xcrun simctl boot "iPhone 17 Pro" 2>/dev/null || true
-xcrun simctl launch "iPhone 17 Pro" com.example.MyApp
+# Boot this simulator if necessary and wait until it is ready
+xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+xcrun simctl launch "$SIMULATOR_UDID" com.example.MyApp
 
 # Wait for app to launch
 sleep 5
@@ -302,10 +304,9 @@ sleep 5
 # Record CPU profile
 xcrun xctrace record \
     --instrument 'CPU Profiler' \
-    --device "iPhone 17 Pro" \
+    --device "$SIMULATOR_UDID" \
     --attach "$APP_NAME" \
     --time-limit "$TIME_LIMIT" \
-    --no-prompt \
     --output "$TRACE_DIR/cpu.trace"
 
 # Export for analysis
@@ -324,9 +325,9 @@ Don't export both traces and diff the XML by hand — `xcprof compare` does func
 
 ```bash
 # Record baseline (before-revision build), then after changes
-xcprof record --preset cpu --attach MyApp --time-limit 10s --no-prompt --output baseline.trace
+xcprof record --preset cpu --attach MyApp --time-limit 10s --output baseline.trace
 # ...rebuild...
-xcprof record --preset cpu --attach MyApp --time-limit 10s --no-prompt --output current.trace
+xcprof record --preset cpu --attach MyApp --time-limit 10s --output current.trace
 
 # Diff them; --fail-on-regression sets exit 3 when a function's CPU share jumps
 xcprof compare baseline.trace current.trace --fail-on-regression --threshold-pct 5 --human

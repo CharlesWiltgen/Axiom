@@ -18,24 +18,26 @@ For interactive (GUI) comparison, Instruments in Xcode 27 has built-in **Run Com
 
 ## The Two-Trace Workflow
 
+Confirm scope for both recordings. Leave privacy prompts enabled. Use existing traces when interactive approval is unavailable.
+
 The diff is only meaningful when **both recordings exercise the same workload** — drive the identical user flow (a UI test, a benchmark entry point, a scripted CLI run) both times, or the deltas measure workload differences, not code regressions.
 
 ```bash
-mktemp -d   # sandbox for both traces; <dir> below is the path it prints
+trace_dir=$(mktemp -d) || exit 1
 
 # 1. Baseline — build the BEFORE revision, record while exercising the hot path.
-XCPROF_TRACE_ROOT=<dir> xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
-  --output <dir>/baseline.trace
+XCPROF_TRACE_ROOT="$trace_dir" xcprof record --preset cpu --attach MyApp --time-limit 15s \
+  --output "$trace_dir/baseline.trace"
 
 # 2. Make the change (or check out the PR), rebuild, record the SAME flow.
-XCPROF_TRACE_ROOT=<dir> xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
-  --output <dir>/current.trace
+XCPROF_TRACE_ROOT="$trace_dir" xcprof record --preset cpu --attach MyApp --time-limit 15s \
+  --output "$trace_dir/current.trace"
 
 # 3. Compare.
-xcprof compare <dir>/baseline.trace <dir>/current.trace --human
+xcprof compare "$trace_dir/baseline.trace" "$trace_dir/current.trace" --human
 ```
 
-Write the directory into every command: a rebuild runs between the two recordings, and an `export` does not survive from one shell command to the next.
+Run these steps in one shell. If the rebuild starts a new shell, set `trace_dir` to the same absolute path again before the next recording.
 
 ## Reading the Output
 

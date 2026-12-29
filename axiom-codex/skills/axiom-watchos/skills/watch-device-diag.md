@@ -100,20 +100,16 @@ An `unavailable` row is also **sparsely populated**: `transportType` and `bootSt
 
 **Enable Developer Mode on the Apple Watch itself.** Pairing a Watch to a Developer-Mode iPhone does not enable it on the Watch. Check it first when Xcode refuses to use a paired Watch, because nothing in the summary table names it — `devicectl` reports it only as `state.developerModeStatus`.
 
-On the Watch: **Settings → Privacy & Security → Developer Mode**, turn it on, and tap **Restart** in the alert. After the restart, tap **Turn On**, then **Trust** if it appears, and enter the passcode. Then re-read `developerModeStatus` and confirm it flipped before changing anything else. The whole fix is one setting and a restart, so rule it out before every heavier step below.
+Only the device owner should change Developer Mode. If required for the approved test,
+have them review **Settings → Privacy & Security → Developer Mode** and handle the restart,
+trust prompt and passcode on the device. Confirm the Mac identity before granting trust.
+Never request the passcode. Re-read `developerModeStatus` before proceeding.
 
 The status encodes an enum as a single-key dictionary whose payload differs per case — `{"enabled":{"mode":1}}` versus `{"disabled":{}}` — so test for key presence (`"enabled" in status`) and never compare the whole value. Simulators omit the field entirely.
 
-`devicectl device pairings` is the watch-specific surface. Its help calls it "Manage watch and phone pairings": it acts on the **consumer pairing** between a Watch and its iPhone, not on the Mac's developer pairing, so know it before you reach for it:
-
-```bash
-xcrun devicectl device pairings list        # devices paired with the selected device
-xcrun devicectl device pairings set-active  # choose which watch/phone pair is active
-xcrun devicectl device pairings pair        # create a new watch/phone pair
-xcrun devicectl device pairings unpair      # unpairs the Watch from the iPhone — the consumer pairing
-```
-
-`set-active` matters when more than one Watch is paired to the same iPhone: only the active pairing is usable, so a second Watch can be present, paired, and still unreachable with no error that says so.
+Use `xcrun devicectl device pairings list` only to inspect the **consumer pairing**.
+When several watches share an iPhone, ask the owner to verify the active Watch. Never change
+that pairing to repair the Mac's developer connection. Removing it erases the Watch.
 
 ## The Most Reliable Physical-Device Setup
 
@@ -126,7 +122,7 @@ Baseline:
 - Enable Developer Mode on **both** iPhone and Watch.
 - Accept the trust prompts on both devices.
 - Keep the Watch unlocked, awake, near the iPhone, and preferably charging during preparation.
-- For wireless, use a simple Bonjour-capable network with IPv6 enabled. Avoid guest networks, client isolation, VPNs, and corporate filtering while diagnosing.
+- For wireless, use a simple Bonjour-capable network with IPv6 enabled. Use an approved test network and keep required security controls enabled.
 - Grant **Xcode** Local Network permission (System Settings → Privacy & Security → Local Network). Watch development runs over the local network, and a denial here produces a silent, permanent `unavailable` with no error text anywhere.
 - Match Xcode to the installed OS. Testing a beta OS requires the corresponding Xcode beta — and with both installed, `xcode-select -p` decides which one is in play. A Watch on a beta watchOS will never become available under a release Xcode.
 
@@ -140,15 +136,15 @@ For a serious watchOS project a dedicated iPhone–Watch test pair is worth the 
 
 Match the step to the layer you identified. Do not start at the bottom.
 
-**Before any step below that restarts, unpairs, or removes anything — capture diagnostics.** Steps 4–6 destroy the state that makes the failure reportable, and a reproducible bug you cannot evidence is worth far less than one you can. This is a precondition, not a final step.
+**Record the current device and connection state before restarting or repairing anything.** A restart can make the original failure hard to reproduce.
 
 1. Unlock and wake both devices; confirm the Watch is connected normally in the iPhone's Watch app.
 2. Connect the iPhone by USB and reopen Device Hub.
 3. Verify Developer Mode and trust on both devices. When a trust dialog was dismissed or fails to appear, Apple recommends restarting the device.
-4. Restart the Watch and iPhone. Restart the Mac only if CoreDevice/Device Hub is still stuck.
-5. Unpair and re-pair the Watch **from Device Hub** (Control-click it in the sidebar, then Unpair). Device Hub's Unpair acts on the developer pairing only — it does not erase the consumer pairing with the iPhone. Not `devicectl device pairings unpair`, which unpairs the Watch from the iPhone. `devicectl manage unpair` is the CLI candidate, but its help says only "Unpair a manually paired device", and its effect on a Watch is not confirmed. The unpair-from-iPhone cycle people reach for by reflex erases the Watch and restores it to factory settings. When someone insists on "just re-pair it", this is that idea done cheaply, and it belongs here rather than at step 1.
-6. Remove both development app installs and deploy a fresh, matching iPhone/Watch build.
-7. Retest on a simple network with VPNs, proxies, security filters, and unusual network extensions disabled, to separate an Xcode defect from machine or network configuration. A VPN's packet-filter rules can block USB device communication outright — see TN3158.
+4. Ask the owner before restarting a device. Save work and check for other active sessions first.
+5. Inspect the Mac's developer pairing in Device Hub. If it needs repair, ask the owner to review the exact target and scope. Stop if the dialog mentions erasing the Watch, removing its iPhone pairing or resetting device data.
+6. Test a matching iPhone/Watch build on a dedicated pair. Preserve existing installs and app data.
+7. Compare with an approved lab network. VPN packet filters can affect USB communication (TN3158). Keep managed network controls in place and involve the administrator if necessary.
 
 ### What Not to Start With
 
@@ -156,7 +152,7 @@ Match the step to the layer you identified. Do not start at the bottom.
 |---|---|
 | Delete DerivedData | Fixes stale compilation products. Device discovery and pairing are owned by CoreDevice/Device Hub, which DerivedData has nothing to do with |
 | Delete CoreDevice directories, or kill Apple daemons from a forum post | Destroys the evidence you need and typically creates a different failure state |
-| Unpair the Watch from the iPhone | Erases the Watch and restores it to factory settings, and cannot fix a tunnel problem. Try the Device Hub unpair (step 5) first |
+| Unpair the Watch from the iPhone | Erases the Watch and restores it to factory settings, and cannot fix a tunnel problem. Inspect the developer pairing in Device Hub (step 5) |
 | Redesign `WCSession` because the debugger dropped | The tunnel and WatchConnectivity are different layers. Prove it with a no-debugger run first |
 
 One Xcode 27 workaround is worth knowing but belongs at the very bottom: when direct Watch pairing hangs at "Waiting to Pair" with no PIN, powering the companion iPhone **off** has been reported to let the Watch and Mac complete direct Device Hub pairing. This is anecdotal, and it applies to the new watchOS 27 direct-pairing path, not the normal iOS 26 USB workflow.
@@ -169,7 +165,7 @@ Before treating this as ship-stopping, note what does **not** need a working dev
 - **TestFlight as a physical smoke test.** Install the build on the phone and let the watch app install through the Watch app on iPhone. That path needs no developer pairing at all, so it works tonight even if `devicectl` never says `connected`.
 - **A paired simulator pair** exercises `WCSession` delegate wiring, payload types, and transfer-API choice well enough to validate correctness. Background *timing* there is not representative, and Simulator supports none of the queued transfers (`transferUserInfo`, `transferFile`, `transferCurrentComplicationUserInfo`) — so it proves the code shape, not the delivery.
 
-Ship the artifact, then keep diagnosing. Don't let a deadline turn a Developer Mode fix into an erased Watch.
+Keep troubleshooting separate from release approval. A connection issue never authorizes distribution or a device reset.
 
 ## Capturing an Actionable Apple Bug Report
 
@@ -179,16 +175,14 @@ When the failure reproduces:
 2. Record whether `devicectl list devices` showed the Watch, and its `connection.state` / `pairingState` / `developerModeStatus`.
 3. Capture the complete Xcode error domain, code, and operation name.
 4. Note whether installation **without** the debugger succeeded.
-5. Trigger a sysdiagnose immediately after reproducing.
-6. File Feedback with the smallest reproducing project and the exact timestamp.
-
-Device Hub surfaces diagnostic reports, and `devicectl diagnose` gathers diagnostics from the local system and connected devices. Supply profiles, logs, and a reproducible case — not a screenshot of Xcode's final error.
+5. Obtain the owner's consent before collecting a sysdiagnose. Limit capture to affected systems where possible.
+6. Prepare Feedback with the smallest reproducing project and exact timestamp. Review logs for identifiers and personal data. Share only approved, redacted material.
 
 **`devicectl diagnose` cannot reach the device this skill is about.** It collects only from devices **with a mounted Developer Disk Image**, and Developer Mode gates the DDI — so for the headline case (a Watch that is `unavailable` with Developer Mode disabled) you get host-side CoreDevice logs and nothing from the Watch. Those host logs are still the evidence worth filing; just do not report them as watch-side diagnostics, and capture a sysdiagnose from the Watch itself when you need its side of the story.
 
 ## The Highest-Leverage Workflow
 
-USB baseline → verify with Device Hub/`devicectl` → install without the debugger → instrument `WCSession` independently → capture local logs and sysdiagnose **before** resetting anything.
+USB baseline → verify with Device Hub/`devicectl` → install without the debugger → instrument `WCSession` independently → with consent, capture scoped diagnostics before restarting.
 
 ## Common Mistakes
 
@@ -201,11 +195,11 @@ USB baseline → verify with Device Hub/`devicectl` → install without the debu
 | Debugging `WCSession` because the debugger detached | Days spent redesigning a working data layer | Run without the debugger or install a TestFlight build first |
 | Deleting DerivedData as step one | No change; real cause still unexamined | Start with `devicectl list devices` |
 | Diagnosing on a VPN or corporate Wi-Fi | Wireless pairing fails inconsistently | Move to a simple IPv6/Bonjour network before concluding anything |
-| Xcode denied Local Network permission | Permanent `unavailable` with no error text anywhere | Grant it in System Settings → Privacy & Security → Local Network |
+| Xcode denied Local Network permission | Permanent `unavailable` with no error text anywhere | Have the owner review Xcode in System Settings → Privacy & Security → Local Network |
 | Judging the state the instant the command returns | Escalating down the ladder while discovery was still in progress | Allow 30–60s for `unavailable` → `connecting` → `available`; raise `--timeout` |
-| Treating a broken connection as ship-stopping | Panic unpair the night before release | Archive and TestFlight need no developer pairing — ship, then diagnose |
+| Treating a broken connection as ship-stopping | Panic unpair the night before release | Archive and TestFlight need no developer pairing. Follow the normal release process |
 | Mismatched iPhone/Watch app builds | Installation and `WCSession` failures that mimic transport faults | Reinstall both halves together from the same build |
-| Resetting before capturing a sysdiagnose | Reproducible bug becomes unreportable | Capture diagnostics as a precondition of the ladder, before any step that restarts, unpairs, or removes |
+| Resetting before capturing a sysdiagnose | Reproducible bug becomes unreportable | With consent, collect scoped diagnostics before restarting |
 
 ## Resources
 

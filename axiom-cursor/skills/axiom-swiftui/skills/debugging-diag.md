@@ -581,7 +581,7 @@ xcodebuild build -scheme YourApp -configuration Release
 ```bash
 # Launch Instruments with SwiftUI template
 # Command-I in Xcode
-# Headless: xcprof record --template SwiftUI --device <device> --attach YourApp --time-limit 10s --no-prompt,
+# Headless: xcprof record --template SwiftUI --device <device> --attach YourApp --time-limit 10s,
 #   reproducing while it records (open the screen after recording starts), then xcprof analyze "<trace>" --json
 #   (skills/swiftui-performance.md, Headless: Record and Read It With xcprof)
 

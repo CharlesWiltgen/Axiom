@@ -291,7 +291,7 @@ Declare honestly:
 
 **Symptom**: Rejection for Guideline 2.1. Reviewer unable to test app because login is required and no test account was provided.
 
-❌ **BAD**: App requires login, but no demo account in review notes
+❌ **BAD**: App requires login, but the App Review sign-in fields are empty
 ```
 App Review Information:
   Notes: (empty)
@@ -303,16 +303,15 @@ App Review Information:
 ✅ **GOOD**: Working demo credentials with clear instructions
 ```
 App Review Information:
-  Demo Account: demo@yourapp.com
-  Demo Password: AppReview2025!
+  Demo Account: [review-only account entered by the owner]
+  Demo Password: [owner enters a unique password directly in App Store Connect]
   Notes: "Log in with the demo account above.
          The account has sample data pre-loaded.
-         To test [feature X], navigate to Tab 2 > Settings.
-         If 2FA is required, use code: 123456"
+         To test [feature X], navigate to Tab 2 > Settings."
 
 Requirements:
-- Account must not expire
-- Account must have representative data
+- Keep the account active throughout review and restrict it to synthetic data
+- Verify the review sign-in flow without exposing real credentials or one-time codes
 - Include any special setup steps
 - If hardware required, explain workarounds
 - If location-specific, provide test coordinates
@@ -379,8 +378,8 @@ Is my app ready to submit?
 │  └─ NO → Continue
 │
 ├─ Does app require login to function?
-│  ├─ YES → Demo credentials in App Review notes?
-│  │  ├─ NO → Add working demo account + password + instructions
+│  ├─ YES → Demo credentials in the App Review sign-in fields?
+│  │  ├─ NO → Have the owner fill those fields and put only instructions in the notes
 │  │  └─ YES → Continue
 │  └─ NO → Continue
 │

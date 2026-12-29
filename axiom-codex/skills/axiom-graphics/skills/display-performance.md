@@ -231,9 +231,9 @@ Both this and the power-state observer above have typed replacements — `Proces
 
 ### Adaptive Power (iPhone 17)
 
-Adaptive Power is ON by default on the iPhone 17 family, iPhone Air, and later models. Apple says it can "make performance adjustments" and slightly lower brightness, but does not manage performance during features that need maximum performance, such as the camera or Game Mode.
+Apple's [iPhone User Guide](https://support.apple.com/guide/iphone/save-battery-life-with-power-modes-on-iphone-iphcab9aecd1/26/ios/26) lists Adaptive Power as on by default for iPhone 17, 17 Pro, 17 Pro Max and iPhone Air. Apple says it can "make performance adjustments" and slightly lower brightness, but does not manage performance during features that need maximum performance, such as the camera or Game Mode.
 
-**User action for testing**: Settings → Battery → Power Mode → disable **Adaptive Power**.
+**User action for testing**: Check Settings → Battery → Power Mode on the test device. If comparing runs with and without Adaptive Power, record the original setting and restore it after the test.
 
 No public API to detect Adaptive Power state.
 
@@ -528,7 +528,7 @@ When debugging frame rate issues:
 | 1 | Info.plist key present? (iPhone) | Add `CADisableMinimumFrameDurationOnPhone` |
 | 2 | Limit Frame Rate off? | Settings → Accessibility → Motion |
 | 3 | Low Power Mode off? | Settings → Battery |
-| 4 | Adaptive Power off? (iPhone 17+) | Settings → Battery → Power Mode |
+| 4 | Adaptive Power off? (supported devices) | Settings → Battery → Power Mode |
 | 5 | preferredFramesPerSecond = 120? | Set explicitly on MTKView |
 | 6 | preferredFrameRateRange set? | Configure on CADisplayLink |
 | 7 | GPU frame time < 8.33ms? | Profile with Metal HUD or Instruments |

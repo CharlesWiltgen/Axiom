@@ -16,6 +16,11 @@ physical device's canvas.
 devicectl and simctl can't rotate or fold an iPhone Duo: use Device Hub, or for fold/unfold
 `XCUIDevice.shared.hinge` in a UI test.
 
+Use the UDID of the test simulator provisioned for this run. Verify it against the device list.
+Never choose the first booted device. For changes to settings or captures, confirm the target,
+record the initial state and restore it even on failure. The examples assume a fresh test simulator
+with biometrics disabled and no status bar overrides. Keep screenshots and video private.
+
 ## Tool map — what each owns, and what it needs
 
 | Tool | Owns | Needs Xcode running? |
@@ -35,9 +40,8 @@ surface headlessly with no privilege escalation. None of these CLI tools sends U
 device: devicectl has no tap, type or swipe command and axui does not target devices. Xcode MCP's
 `DeviceInteractionStartSession` refuses a physical device too (axiom-xcode-mcp (skills/xcode-mcp-ref.md)).
 Drive a device's UI from an XCUITest run on it (axiom-testing (skills/ui-testing.md)). On Xcode 27 the
-MCP bridge joins those CLI tools —
-`sudo xcrun mcp-server enable` runs the tool service with Xcode.app closed
-(`axiom-xcode-mcp`) — so uptime is no longer what separates them `OS27`.
+MCP bridge also works with Xcode.app closed if the administrator has enabled headless access.
+Keep per-client approval in place (`axiom-xcode-mcp`) `OS27`.
 
 Pick on **capability and privilege** instead. `axui` waits and asserts in a pinned app session, restores temporary accessibility settings
 when cleanup is verified, and distinguishes computed traversal, actual speech and native audit.
@@ -136,7 +140,7 @@ CI order is unchanged at the front: simctl or xcodebuild boots the sim → devic
 a GUI-only Simulator menu, unscriptable):
 
 ```bash
-SIM=$(xcrun simctl list devices booted | grep -Eo '[0-9A-F-]{36}' | head -1)
+: "${SIM:?Set SIM to the verified disposable simulator UDID}"
 xcrun devicectl device settings biometrics -d "$SIM" --enable    # enroll
 xcrun devicectl device simulate biometrics -d "$SIM" --success   # match (--failure for the reject path)
 xcrun devicectl device settings biometrics -d "$SIM" --disable   # restore
@@ -276,7 +280,7 @@ not by effect.
 ### Fastest path — the `screenshot` preset
 
 ```bash
-SIM=$(xcrun simctl list devices booted | grep -Eo '[0-9A-F-]{36}' | head -1)
+: "${SIM:?Set SIM to the verified disposable simulator UDID}"
 xcrun devicectl device simulate statusBar preset -d "$SIM" screenshot
 xcrun devicectl device capture screenshot -d "$SIM" --destination shot.png
 xcrun devicectl device simulate statusBar clear -d "$SIM"
@@ -431,19 +435,14 @@ Xcode unifies simulators and physical devices in **Device Hub** — a standalone
 alongside Xcode and auto-launches when you build and run to a simulator (you don't need to open
 Xcode to use it). It is the simulator GUI; there is no separate simulator app.
 
-**Scripts that force-quit the GUI need its names:**
+**Identifying the Device Hub GUI**
 
 | Path | Process | Bundle id |
 |---|---|---|
 | `Contents/Applications/DeviceHub.app` | `DeviceHub` | `com.apple.dt.Devices` |
 
-`killall -9 Simulator` kills nothing — it prints `No matching processes belonging to you were
-found` and leaves the stuck GUI running. Kill `DeviceHub`, and confirm against the process:
-
-```bash
-killall -9 DeviceHub
-pgrep -l DeviceHub    # must print NOTHING
-```
+Use `pgrep -l DeviceHub` to identify the GUI. If it is stuck, check for other active sessions
+and ask the owner to quit and reopen it normally when safe. Avoid terminating unrelated work.
 
 Xcode exposes no device-free CarPlay display: neither Device Hub nor `simctl` offers one. Device Hub instead carries CarPlay Simulator as a
 built-in DeviceKit plugin (`CarPlaySimulator.devicekitplugin`, its **CarPlay Simulator** menu

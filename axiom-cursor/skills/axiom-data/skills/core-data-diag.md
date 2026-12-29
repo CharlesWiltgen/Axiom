@@ -19,7 +19,7 @@ If you see ANY of these, suspect a Core Data misunderstanding, not framework bre
   - Schema mismatches and thread errors come from app code
   - Do not rationalize away the issue—diagnose it
 
-**Critical distinction** A simulator you reset (app deleted, device erased) starts from an empty store, so the old→new migration never runs. Real devices keep the existing store and crash immediately on schema mismatch. **MANDATORY: Test migrations on real device with real data before shipping.**
+**Critical distinction** A simulator you reset (app deleted, device erased) starts from an empty store, so the old→new migration never runs. Real devices keep the existing store and crash immediately on schema mismatch. **MANDATORY: Test migrations on a real device with a populated store before shipping.** Use a representative test fixture or an authorized, sanitized snapshot with cloud sync disabled. Keep an untouched backup. **Never test against a live user store.**
 
 #### First fix to try — enable automatic lightweight migration
 
@@ -186,7 +186,7 @@ Core Data problem suspected?
 - Adding new optional field: `@NSManaged var nickname: String?`
 - Adding new required field WITH default: Create attribute with default value
 - Renaming entity or attribute: set the renaming identifier in the new model version (still lightweight)
-- Removing unused field: Delete it in the new model version. Migration discards its data, so copy out anything you still need first
+- Removing a field discards its data. Migrate any values you need first, and verify the result even for users skipping intermediate releases.
 
 #### ❌ WRONG (Crashes production)
 ```swift
@@ -215,8 +215,8 @@ Core Data problem suspected?
 // Check "Current Model Version"
 
 // 4. Test:
-// Simulate old version: delete app, copy old database, run with new code
-// Real app loads → migration succeeded
+// Install the new build over the old build on a test device.
+// Verify record counts, values and relationships after loading.
 
 // 5. Deploy when confident
 ```
@@ -314,7 +314,7 @@ The `UserDefaults` guard makes the backfill idempotent — without it, a relaunc
 
 #### Critical safety rules
 - ALWAYS backup database before testing migration
-- Test migration on COPY of production data
+- Test migration on an isolated copy of a populated store
 - Verify data integrity after migration (spot checks)
 - Create rollback plan if migration fails
 
@@ -535,20 +535,19 @@ let titles = try backgroundContext.performAndWait {
 
 ### Pattern 5a: Safe Production Testing Before Migration
 
-**PRINCIPLE** Never deploy a migration without testing against real data.
+**PRINCIPLE** Test upgrades from every supported store version with representative data before deploying.
 
 #### MANDATORY Pre-Deployment Checklist
 
 ```swift
-// Step 1: Copy the production store
-// Download the app's data container (Xcode 27: Device Hub → device → Apps panel)
-// and keep its Library/Application Support directory: [Model].sqlite plus -wal and -shm
+// Step 1: Prepare a populated test store with the released app.
+// Close it before copying the store directory, including SQLite sidecars.
 
 // Step 2: Create migration test
 @MainActor @Test func productionDataMigrates() throws {
     // Copy the whole store directory, so the -wal/-shm siblings come along
     let testDir = tempDirectory.appendingPathComponent("store")
-    try FileManager.default.copyItem(at: prodStoreDirectory, to: testDir)
+    try FileManager.default.copyItem(at: fixtureStoreDirectory, to: testDir)
     let testDB = testDir.appendingPathComponent("Model.sqlite")
 
     // Attempt migration: load it with the app's current model, as the app would
@@ -571,13 +570,13 @@ let titles = try backgroundContext.performAndWait {
     #expect(user1.posts?.count == expectedPostCount)
 }
 
-// Step 3: Run test against real production data
+// Step 3: Repeat with each supported starting version
 // Pass ✓ before shipping
 ```
 
 #### Safety rules
 - ❌ NEVER test migrations with a simulator that starts from an empty store (the upgrade path never runs)
-- ✅ ALWAYS test with copy of real production data
+- ✅ ALWAYS test with a copy of a populated store
 - ✅ ALWAYS verify spot checks (specific records)
 - ✅ ALWAYS check relationships loaded correctly
 - ✅ ALWAYS have rollback plan documented
@@ -590,7 +589,7 @@ let titles = try backgroundContext.performAndWait {
 
 - [ ] Did you create a new .xcdatamodel version? (Not just editing the existing one)
 - [ ] Does the new version have a mapping model if needed?
-- [ ] Did you test migration with real production data, installing over the old version? (Not an empty store)
+- [ ] Did you test migration with representative data, installing over the old version? (Not an empty store)
 - [ ] Did you verify 5+ specific records migrated correctly?
 - [ ] Did you check relationships loaded?
 - [ ] Did you test on real device (oldest supported)?
@@ -617,7 +616,7 @@ let titles = try backgroundContext.performAndWait {
 | App became slow | Are relationships being prefetched? | Add relationshipKeyPathsForPrefetching |
 | N+1 query performance | Check `-com.apple.CoreData.SQLDebug 1` logs | Add prefetching or convert to lightweight representation |
 | Custom migration needed | Can the change be inferred? | Use NSStagedMigrationManager with an NSCustomMigrationStage |
-| Migration test works, production fails | Did you test with real data? | Create migration test with production database copy |
+| Migration test works, production fails | Did you test with real data? | Reproduce with a sanitized fixture |
 
 ---
 
@@ -653,7 +652,7 @@ If the first matching pattern didn't fix the Core Data issue:
 
 ❌ **Testing migration on a fresh install**
 - A reset simulator or a newly installed app starts from an empty store, hiding schema mismatches
-- Fix: ALWAYS install over the old version, with a copy of a production database
+- Fix: ALWAYS install over the old version, with a populated test store
 
 ❌ **Assuming default values protect against data loss**
 - A model default fills existing rows during migration, but with one constant for every row — it can't derive a per-row value
@@ -673,7 +672,7 @@ If the first matching pattern didn't fix the Core Data issue:
 
 ❌ **Deploying migrations without pre-deployment testing**
 - Edge cases in production data cause crashes
-- Fix: MANDATORY migration test with real production data
+- Fix: MANDATORY migration test with representative data
 
 ❌ **Rationalizing: "I'll just delete the data"**
 - ❌ FORBIDDEN: Users won't appreciate losing their data
@@ -724,22 +723,16 @@ If we delete the store:
 - Recovery: Impossible - data is gone permanently
 
 Safe alternative:
-- Test migration on real device with production data copy
+- Test migration on a real device with an isolated store copy
 - Deploy migration that preserves user data"
 ```
 
 #### Step 2: Demonstrate the Risk
 
 Show the PM/manager what happens:
-1. Copy production database from device backup
-2. Run proposed "quick fix" (delete store)
-3. Show: All user data gone permanently
-4. Show alternative: Safe migration preserving data
-5. State the trade: the hack ships a few hours sooner, and its data loss is permanent
-
-#### Reference
-- A migration test against a copy of production data shows the crash before users see it
-- A schema mismatch fails for every user whose store predates the change, on every launch
+1. Prepare an isolated fixture with known records, relationships and unsynced changes.
+2. Compare its contents with an empty store to demonstrate what a reset would lose.
+3. Run the candidate migration on a fresh copy and verify the same records survive.
 
 #### Step 3: Offer Compromise
 
@@ -747,53 +740,24 @@ Show the PM/manager what happens:
 "I can get us through this crisis while protecting user data:
 
 #### Fast track
-1. Copy production database from TestFlight user
+1. Reproduce the issue on a copy of the affected schema with representative data
 2. Write and test migration on real device copy
 3. Submit build with tested migration
 4. Monitor first 100 updates for crashes
 
 #### Fallback if migration fails
-- Have "delete store" build ready as Plan B
-- Only deploy if migration shows 100% failure rate
-- Communicate data loss to users proactively
+- Pause rollout and keep affected stores intact
+- Offer a recovery screen with retry and support options
+- Test staged migration or a mapping model on an isolated copy
 
 This approach:
-- Tries safe path first (protects user data)
-- Has emergency fallback (if migration impossible)
+- Preserves a recovery path even if every migration attempt fails
 - Honest timeline: [your estimate; usually hours, not days, if lightweight migration covers the change]"
 ```
 
 #### Step 4: Document the Decision
 
-If overruled (PM insists on deleting store):
-
-```
-Slack message to PM + team:
-
-"Production crisis: Schema mismatch causing crashes for existing users.
-
-PM decision: Delete persistent store to resolve immediately.
-
-Impact assessment:
-- 10,000 users lose ALL data permanently on next app launch
-- App Store review damage: High risk of negative reviews
-- Customer support: Expect high volume of data loss complaints
-- Recovery: Impossible - deleted data cannot be recovered
-
-Alternative proposed (safe migration) was declined due to urgency.
-
-I'm flagging this decision proactively so we can:
-1. Prepare support team for data loss complaints
-2. Draft App Store response to expected negative reviews
-3. Consider user communication about data loss before launch"
-```
-
-#### Why this works
-- You're not questioning their judgment under pressure
-- You're quantifying user impact (business consequences)
-- You're offering a solution with honest timeline
-- You're providing fallback option (not blocking progress)
-- You're documenting the decision (protects you post-launch)
+If the proposed fix still risks losing data, record the affected versions, evidence, recovery options and release owner. Escalate the release decision. Keep automatic resets out of the build.
 
 ### Real-World Example: Production Crash (500K Active Users)
 
@@ -806,78 +770,32 @@ I'm flagging this decision proactively so we can:
 #### What to do
 
 ```swift
-// ❌ WRONG - Deletes all user data (CTO's request)
-let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
-let storeURL = URL(fileURLWithPath: "/path/to/App.sqlite")  // your store URL
-// destroyPersistentStore leaves a usable empty store; deleting just the .sqlite
-// file leaves the -wal/-shm behind and the next add fails (I/O error 522)
-try? coordinator.destroyPersistentStore(at: storeURL, type: .sqlite, options: nil)
-try! coordinator.addPersistentStore(ofType: NSSQLiteStoreType,
-                                    configurationName: nil,
-                                    at: storeURL,
-                                    options: nil)
-
-// ✅ CORRECT - Safe lightweight migration
-let options = [
-    NSMigratePersistentStoresAutomaticallyOption: true,
-    NSInferMappingModelAutomaticallyOption: true
-]
-
-do {
-    try coordinator.addPersistentStore(ofType: NSSQLiteStoreType,
-                                       configurationName: nil,
-                                       at: storeURL,
-                                       options: options)
-    // Migration succeeded - user data preserved
-} catch {
-    // Migration failed — NOW consider deleting with user communication
-    print("Migration error: \(error)")
+// For compatible changes, try lightweight migration. On failure, the caller
+// stops startup and offers recovery without replacing the existing store.
+func openStore(model: NSManagedObjectModel, storeURL: URL) throws -> NSPersistentStoreCoordinator {
+    let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+    try coordinator.addPersistentStore(
+        ofType: NSSQLiteStoreType, configurationName: nil, at: storeURL,
+        options: [
+            NSMigratePersistentStoresAutomaticallyOption: true,
+            NSInferMappingModelAutomaticallyOption: true
+        ]
+    )
+    return coordinator
 }
 ```
 
 #### In the meeting, show
 1. Schema version mismatch causing crash
-2. Lightweight migration can fix automatically
-3. The migration running on a production database copy
+2. Whether Core Data can infer the mapping for this change
+3. The migration running on a representative store copy
 4. The trade: a tested migration ships later than a delete, and keeps 500,000 users' data
 
-#### Alternative if migration truly impossible
-- Document why migration failed
-- Communicate data loss to users proactively
-- Provide export feature in next version
+#### If migration still fails
 
-### When to Accept Data Loss (Even If You Disagree)
-
-Sometimes data loss is the only option. Accept if:
-
-- [ ] Migration is genuinely impossible (tried on production data copy)
-- [ ] PM/CTO understand every affected user loses their data, and many may uninstall
-- [ ] Team commits to user communication about data loss
-- [ ] You've documented technical reasons migration failed
-
-#### Document in Slack
-
-```
-"Production crisis: Migration failed on production data copy.
-
-Technical details:
-- Attempted lightweight migration: Failed with [error]
-- Attempted heavy migration with mapping model: Failed with [error]
-- Root cause: [specific schema incompatibility]
-
-Data loss decision:
-- No safe migration path exists
-- PM approved delete persistent store approach
-- Expected impact: 500K users lose their data; expect uninstalls and negative reviews
-
-Mitigation plan:
-- Add data export feature before next schema change
-- Communicate data loss to users via in-app message
-- Prepare support team for complaints
-- Monitor uninstall rates post-launch"
-```
-
-This protects you and shows you exhausted safe options first.
+- Keep the original store and its sidecars intact. Do not fall back to an empty store.
+- Record the model versions, error codes and failed recovery attempts without including user records.
+- Test recovery or export using a compatible model on a separate copy. Verify the recovered data before resuming rollout.
 
 ---
 

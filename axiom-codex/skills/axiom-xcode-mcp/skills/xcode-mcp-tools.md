@@ -334,15 +334,12 @@ and `tools/list` still succeed, so a full tool list does not mean you can call a
 
 **Pre-flight check**: headless, confirm your agent appears under `Permitted agents` in
 `xcrun mcp-server status`; if it doesn't, call `XcodeOpenWorkspace` or `XcodeNewProject` to raise
-the approval prompt on the host, or `sudo xcrun mcp-server approve <id>`. Attached, approve Xcode's
-dialog when the client connects; if you missed it, reconnect (a new PID prompts again).
+the approval prompt only for the project the user requested. Have the user verify the client
+and folder in the dialog. In attached mode, the user reviews the connecting process in Xcode.
+If access is denied, stop. Do not retry with broader permissions.
 
-**Unsigned agents can't hold durable trust.** Clicking "Always allow" for a shell-launched client
-still yields a ~24-hour grant, matching `approve --help` ("`--always` — signed agents and folders
-only"). Re-approval is the steady state; don't treat the re-prompt as a bug. Durable options: run the
-client from a signed binary, or — only on an isolated machine — `sudo xcrun mcp-server enable
---unsafe-always-allow-all-agents`, which approves every agent indefinitely (see
-`skills/xcode-mcp-setup.md` for the risk).
+**Unsigned clients receive temporary grants.** For unattended work use a verified signed client
+with prior approval for the target workspace. See `skills/xcode-mcp-setup.md` for grant expiry and revocation.
 
 ### Workspace Identifier Staleness
 

@@ -19,40 +19,34 @@ shouldn't depend on a GUI session, or when you simply don't want Xcode up.
 ## Step 1: Authorize external agents
 
 Agents you launch *outside* Xcode (Claude Code, Codex in Terminal) reach your project through the
-MCP server Xcode provides. Authorize them first — the path depends on your mode.
+MCP server Xcode provides. The user controls authorization. Check the requested client and exact project
+before opening anything. Never grant access to yourself or expand permissions to resolve a tool error.
 
 ### Attached mode
 
 1. Open Xcode **Settings** (Cmd+,)
 2. Select **Intelligence** in the sidebar
-3. Under **Model Context Protocol**, set **"Allow External Agents to Use Xcode Tools"** to **Always**
+3. Under **Model Context Protocol**, have the user review **"Allow External Agents to Use Xcode Tools"** and enable it only for the requested workflow. Restore the prior setting afterwards.
 
-Without this, `xcrun mcpbridge` connects but Xcode exposes no tools. Xcode alerts you when an external agent connects and when it's active, so you always know when an agent is driving your project.
+If external access is disabled, `xcrun mcpbridge` connects but Xcode exposes no tools. Xcode alerts you when an external agent connects and when it's active, so you always know when an agent is driving your project.
 
 ### Headless mode `OS27`
 
-`xcrun mcp-server` runs the tool service with Xcode.app closed. Enabling is a one-time `sudo`
-step; everything after is unprivileged.
+Start with `xcrun mcp-server status`. If disabled, the Mac administrator can review
+`xcrun mcp-server enable --help` and enable headless mode outside the agent session.
+Keep per-agent approvals enabled. A denied or expired grant is a reason to stop and ask the owner.
+
+Once enabled, open only the requested project:
 
 ```bash
-sudo xcrun mcp-server enable          # turn headless mode on
-xcrun mcp-server open /abs/MyApp.xcodeproj   # launch if needed, then open the project
-xcrun mcp-server status               # verify; add --format json for machine-readable output
+xcrun mcp-server open /abs/MyApp.xcodeproj
+xcrun mcp-server status               # add --format json for machine-readable output
 ```
 
-`open` requires a project or workspace path. There is no `mcp-server start` command; `open`
-launches the service if needed.
-
-Winding down:
-
-```bash
-xcrun mcp-server stop                 # terminate the service
-sudo xcrun mcp-server disable         # turn headless mode off
-```
-
-`enable` also accepts `--unsafe-always-allow-all-agents`, which skips per-agent approval and
-shows a red menu-bar warning. Don't use it on a machine with anything you care about — it grants
-every connecting agent full tool access to permitted workspaces.
+`open` requires a project or workspace path and launches the service if needed.
+There is no `mcp-server start` command. On a dedicated runner, the owner can use
+`xcrun mcp-server stop` after checking for other open workspaces. Disabling headless
+mode is a separate administrator action.
 
 Check state at any time:
 
@@ -156,18 +150,12 @@ terminal. Permission is per-process, so a client restart (new PID) prompts again
 
 ### Headless mode `OS27`
 
-Same consent model, different surface. The dialog is owned by `XcodeService`, and grants are
-managed with `sudo`:
-
-```bash
-sudo xcrun mcp-server approve <id> --for-24-hours   # or --always
-sudo xcrun mcp-server allow-folder /path/to/Projects --for-24-hours
-sudo xcrun mcp-server deny <id>                     # pending request, agent, or folder
-sudo xcrun mcp-server clear-permissions             # revoke everything
-xcrun mcp-server show-logs                          # dump the agent activity log; prints its path
-```
-
-Get the `<id>` from `xcrun mcp-server status`. `sudo xcrun mcp-server reset-all` also exists: it deletes all stored permission state (every agent and folder grant, yours included) and kills the running server immediately, closing its open workspaces; the next use shows onboarding again. Ask the user before running it.
+The `XcodeService` dialog identifies the requesting agent and project folder.
+Have the user match both against the expected client and checkout. Decline unknown requests.
+Prefer a temporary grant for that client and the exact project directory. Avoid parent directories.
+Check `xcrun mcp-server status` to verify the grant and its expiry. The administrator can
+review `xcrun mcp-server deny --help` to revoke an individual grant without disturbing other clients.
+Keep activity logs local and redact paths, identities and credentials before sharing excerpts.
 
 **An unapproved agent is rejected, not served.** `initialize` succeeds, then `tools/call` returns a
 descriptive error that names the fix:
@@ -204,14 +192,16 @@ Open workspaces: none
 **Unsigned agents cannot hold durable trust.** A shell-launched client (`/bin/zsh`, `/bin/bash`)
 gets a time-boxed grant even when you click "Always allow" — matching `approve --help`, where
 `--always` is documented as "signed agents and folders only". Expect to re-approve roughly daily;
-that is not a bug. For unattended use, either run a signed agent binary or accept the
-`--unsafe-always-allow-all-agents` tradeoff described in Step 1.
+for unattended use, provision a verified signed client with a scoped grant in advance.
+If approval is missing, fail the job and have the owner review it.
 
 ## Letting Xcode Launch the Agent (`run-agent`)
 
 Instead of wiring the agent yourself (Step 2), have Xcode launch it *with Xcode's own configuration* — resolved binary path, auth tokens, environment, and the Xcode MCP tools, all injected for you. `run-agent` connects to the running Xcode (same `MCP_XCODE_PID` auto-detection as the bridge), fetches the agent's config, then `exec`s the agent with full terminal access.
 
 ```bash
+# Only launch a trusted, user-selected client in an authorized workspace.
+# Keep commands and environment details local. Redact tokens from diagnostics.
 # Launch Claude Code, configured by the running Xcode
 xcrun mcpbridge run-agent claude
 
@@ -236,8 +226,8 @@ Use `run-agent` when you want one command that both authorizes and starts the ag
 Xcode ships built-in skill bundles — the expertise it injects for tasks like App Intents, SwiftUI and xctrace. Export every globally available `SKILL.md` bundle to disk to inspect what guidance Xcode's agent works from, or to reuse those bundles elsewhere:
 
 ```bash
-xcrun agent skills export                                   # writes ./xcode-skills
-xcrun agent skills export --output-dir ~/skills --replace-existing
+export_root=$(mktemp -d) || exit 1
+xcrun agent skills export --output-dir "$export_root/xcode-skills"
 ```
 
 **`--output-dir` must be absolute.** A relative path resolves against `/`, not the working
@@ -315,14 +305,14 @@ digraph troubleshoot {
     "Check mcp-server status Permitted agents" [shape=box];
     "Check service status and selected Xcode" [shape=box];
     "Pass workspaceIdentifier from XcodeListWorkspaces (attached: tabIdentifier from XcodeListWindows)" [shape=box];
-    "Approve the dialog in Xcode (missed it: reconnect)" [shape=box];
+    "User verifies the client in Xcode and decides" [shape=box];
     "Expected: unsigned agents get time-boxed grants" [shape=box];
 
     "Connection failed?" -> "Headless: mcp-server open <path>" [label="refused, headless"];
     "Connection failed?" -> "Attached: launch Xcode + toggle on" [label="refused, attached"];
     "Connection failed?" -> "tools/call rejected?" [label="connects OK"];
     "tools/call rejected?" -> "STOP: agent not approved" [label="'isn't approved'"];
-    "STOP: agent not approved" -> "Approve the dialog in Xcode (missed it: reconnect)" [label="attached"];
+    "STOP: agent not approved" -> "User verifies the client in Xcode and decides" [label="attached"];
     "STOP: agent not approved" -> "XcodeOpenWorkspace to trigger the prompt" [label="headless"];
     "XcodeOpenWorkspace to trigger the prompt" -> "Check mcp-server status Permitted agents";
     "tools/call rejected?" -> "tools/list empty?" [label="succeeds"];
@@ -338,9 +328,9 @@ digraph troubleshoot {
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| **`tools/call` rejected: "This agent isn't approved…"** | Agent not approved | Attached: approve the dialog in Xcode. Headless: call `XcodeOpenWorkspace` to trigger the prompt; confirm under `Permitted agents` in `xcrun mcp-server status`; or `sudo xcrun mcp-server approve <id>` |
+| **`tools/call` rejected: "This agent isn't approved…"** | Agent not approved | Have the user verify the client and decide in Xcode. For headless use, request access only for the intended workspace and check `xcrun mcp-server status`. Stop on denial. |
 | "Connection refused" (attached) | Xcode not running or MCP toggle off | Launch Xcode, enable MCP in Settings > Intelligence |
-| "Connection refused" (headless) | Service not running, or headless never enabled | `xcrun mcp-server status`; then `xcrun mcp-server open <path>`, or `sudo xcrun mcp-server enable` first |
+| "Connection refused" (headless) | Service not running, or headless never enabled | `xcrun mcp-server status`; then `xcrun mcp-server open <path>`, or ask the administrator to review headless setup first |
 | tools/list returns empty | Cause not established by the empty list alone | Inspect errors, the selected Xcode and `xcrun mcp-server status`; re-list before changing permissions or workspaces |
 | `DocumentationSearch` missing from tools/list | Not a workspace or approval requirement: it is listed on both surfaces with no workspace open | Re-list and check which Xcode `xcode-select` selects; use `axiom-apple-docs` for bundled guides and SDK-first research when absent |
 | `GetCodeCoverage` not listed | It is on both surfaces, so the bridge likely reached a different Xcode | Re-list, then check which Xcode `xcode-select -p` selects; meanwhile `xcrun xccov view --report <bundle>.xcresult` reads the same coverage |
@@ -348,7 +338,7 @@ digraph troubleshoot {
 | `XcodeListWorkspaces`/`XcodeOpenWorkspace` missing; tools want `tabIdentifier` | Attached surface | Get `tabIdentifier` from `XcodeListWindows` |
 | "workspaceIdentifier is required" | Identifier omitted — required even with one workspace open (schema-required, as is attached `tabIdentifier`) | Use the identifier the error itself lists, or call `XcodeListWorkspaces` (`XcodeListWindows` attached) |
 | Tools target wrong project | Multiple workspaces open | Call `XcodeListWorkspaces`, pass the right `workspaceIdentifier` (attached: `tabIdentifier` from `XcodeListWindows`) |
-| Repeated permission prompts | Unsigned agents get time-boxed grants; "Always allow" still expires | Expected — re-approve, or run a signed agent binary |
+| Repeated permission prompts | Unsigned agents get time-boxed grants; "Always allow" still expires | Have the user review each request or provision a verified signed agent |
 | Cursor/strict client errors | Not missing `structuredContent`: every response carries it | Don't add a proxy; inspect the client's own error |
 | `xcrun: error: unable to find utility "mcpbridge"` (or `"mcp-server"`) | `xcrun` resolves to an Xcode that lacks it (`mcp-server` first shipped in Xcode 27) | `xcode-select -p`; point it, or `DEVELOPER_DIR`, at Xcode 27.3 |
 | Server unresponsive after a stuck call | A blocked call stalls the session | Confirm no other client needs the service, then `xcrun mcp-server stop` followed by `xcrun mcp-server open <path>`; reconnect and rediscover workspace identifiers |
