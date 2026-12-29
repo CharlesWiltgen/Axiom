@@ -15,7 +15,7 @@ Use when:
 - Universal links or App Clips
 - Complex routing architectures
 
-**`$UDID` in every command below** is the target simulator's UDID from `xcrun simctl list devices` (add `booted` to list only running ones). Never the literal `booted`: with several simulators up, it silently targets one of them. The first `openurl` on each simulator needs the scheme approved — see **First Run Approval**.
+Set **`$UDID`** to the exact ID of an authorized test simulator from `xcrun simctl list devices` (add `booted` to list only running ones). Avoid the `booted` alias because it can silently target a different simulator. The first `openurl` on each simulator needs the scheme approved — see **First Run Approval**.
 
 ## Example Prompts
 
@@ -332,18 +332,9 @@ With `GENERATE_INFOPLIST_FILE = YES` (the default for new targets), Xcode merges
 
 `simctl openurl` does not deliver the URL until the scheme has been approved once on that simulator. On a fresh simulator — or after reinstalling the app — the first openurl raises a system alert reading `Open in "<YourApp>"?` with **Cancel** and **Open**.
 
-While that alert is up, `xcrun simctl openurl` still exits 0, the app receives nothing, and any screenshot taken in that window captures the alert instead of your screen. Tap **Open** once by hand (approval persists per scheme on that device), or pre-approve the scheme after installing and before launching the app:
+While the alert is up, `xcrun simctl openurl` can exit 0 without delivering the URL. Have the tester verify the displayed app and tap **Open** on the intended simulator. Approval can persist for that scheme and device. Leave CoreSimulator preferences untouched.
 
-```bash
-# Pre-approve the debug scheme (run once per simulator, after installing the app, before launching it)
-UDID=<simulator-udid>
-APPROVALS=~/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/com.apple.launchservices.schemeapproval.plist
-/usr/libexec/PlistBuddy \
-  -c "Add com.apple.CoreSimulator.CoreSimulatorBridge-->debug string com.example.YourApp" \
-  "$APPROVALS"
-```
-
-Use your app's bundle identifier. Every `openurl` for that scheme then delivers immediately, with no alert.
+For an unattended run, report the pending approval and stop that test. After approval, verify that the expected screen actually appeared before capturing it or sending another URL.
 
 ### With `/axiom:screenshot` Command
 
@@ -400,20 +391,22 @@ Use `#if DEBUG` to ensure code is stripped from release builds.
 
 ```bash
 # Boot by UDID (pick one from `xcrun simctl list devices available`)
-xcrun simctl boot $UDID
+xcrun simctl boot "$UDID"
 
 # Install a Debug build (Release has no scheme and #if DEBUG removes the handler; `simctl launch` does not install)
-xcrun simctl install $UDID path/to/YourApp.app
-
-# First run on this simulator: pre-approve the debug scheme here, before launching,
-# or the first openurl raises an alert and delivers nothing — see First Run Approval
+xcrun simctl install "$UDID" path/to/YourApp.app
 
 # Launch app
-xcrun simctl launch $UDID com.example.YourApp
+xcrun simctl launch "$UDID" com.example.YourApp
 
-# Test each deep link
-xcrun simctl openurl $UDID "debug://settings"
-xcrun simctl openurl $UDID "debug://profile?id=123"
+# Test one link at a time. Handle the system prompt as described in First Run Approval.
+xcrun simctl openurl "$UDID" "debug://settings"
+```
+
+Once the tester confirms the Settings screen appeared, continue with the next link.
+
+```bash
+xcrun simctl openurl "$UDID" "debug://profile?id=123"
 ```
 
 ---

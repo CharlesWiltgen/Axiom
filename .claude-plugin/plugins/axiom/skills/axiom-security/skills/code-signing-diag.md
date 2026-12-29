@@ -46,11 +46,11 @@ Symptoms that indicate code signing–specific issues:
 | "I'll use the wildcard profile" | A wildcard App ID can't enable capabilities that need an explicit App ID, such as push. Those apps need a profile for their own App ID. |
 | "CI worked before, nothing changed on our side" | Certificates and most provisioning profiles expire after about a year, someone else on the team may have revoked the cert, and CI runner images change under you. |
 | "Let me check the code first" | Code signing errors don't come from your Swift code. They come from configuration — certificates, profiles, entitlements, keychains, a Run Script phase that changes signed content, or a step that changes the app after the build. (A script that edits the app's own files is safe in a clean build but can break the seal in an incremental one: `code-signing-ref.md`, codesign and Xcode Signing Errors.) |
-| "Set build.keychain as default" | codesign finds identities through the search list, not the default keychain. `security default-keychain -s build.keychain` only sends new items to a keychain you're about to delete. Use `list-keychains -d user -s build.keychain login.keychain-db`, and keep the login keychain in it: `-s` replaces the whole list, so leaving it out hides saved passwords and other credentials. |
+| "Set build.keychain as default" | Signing uses the search list. Keep the default unchanged. On an isolated CI runner, preserve the full search list before adding a temporary keychain and restore it after signing. |
 
 ## Mandatory First Steps
 
-Before changing build settings or regenerating certificates, run these diagnostics:
+Start with read-only checks. Keep identity and profile details private. Verify the intended team and environment and obtain approval before importing an identity, changing access, or replacing a profile.
 
 ### Step 1: Check Signing Identities
 
@@ -126,8 +126,8 @@ digraph tree1 {
     "Has identities but wrong type?" [shape=diamond];
     "Certificate expired?" [shape=diamond];
 
-    "Import certificate" [shape=box, label="Import .p12 into keychain\nsecurity import cert.p12 -k login.keychain-db -P pass -T /usr/bin/codesign"];
-    "Download from portal" [shape=box, label="Get a .p12 from whoever has the private key,\nor create a new certificate in\nXcode > Settings > Accounts > Manage Certificates\n(a .cer from the portal has no private key)"];
+    "Import certificate" [shape=box, label="Check the team and identity first.\nFor an approved local import, enter the\npassphrase at the Keychain Access prompt."];
+    "Download from portal" [shape=box, label="Use the approved signing service\nor ask the team administrator to issue a certificate.\nA .cer alone has no private key."];
     "Use correct cert type" [shape=box, label="Archive needs Apple Distribution\nDebug needs Apple Development\nCheck CODE_SIGN_IDENTITY"];
     "Renew certificate" [shape=box, label="Create new cert (no need to revoke the expired one)\nUpdate profiles to use new cert\n(match users: see code-signing, Certificate Renewal)"];
     "CI keychain issue" [shape=box, label="In CI: create keychain, import cert,\nunlock, set-key-partition-list\n(see code-signing-ref CI section)"];
@@ -200,11 +200,11 @@ digraph tree4 {
     "Partition list set?" [shape=diamond];
     "Search list correct?" [shape=diamond];
 
-    "Create keychain" [shape=box, label="security create-keychain -p pass build.keychain"];
-    "Unlock keychain" [shape=box, label="security unlock-keychain -p pass build.keychain"];
-    "Set partition list" [shape=box, label="security set-key-partition-list\n-S apple-tool:,apple: -s\n-k pass build.keychain"];
-    "Add to search list" [shape=box, label="security list-keychains -d user\n-s build.keychain login.keychain-db"];
-    "Set timeout" [shape=box, label="security set-keychain-settings\n-lut 21600 build.keychain\n(timeout longer than the build)"];
+    "Create keychain" [shape=box, label="Create a job-specific keychain\non an isolated runner (code-signing-ref)"];
+    "Unlock keychain" [shape=box, label="Unlock only that keychain\nusing the job's protected secret"];
+    "Set partition list" [shape=box, label="Scope set-key-partition-list\nto the job's signing keychain"];
+    "Add to search list" [shape=box, label="Preserve all existing search paths\nand restore them on exit"];
+    "Set timeout" [shape=box, label="Limit the timeout change to the CI keychain\n(timeout longer than the build)"];
     "Check runner image" [shape=box, label="Runner image may have changed.\nCheck GitHub Actions runner changelog."];
 
     "errSecInternalComponent?" -> "Keychain created?" [label="CI environment"];
@@ -229,13 +229,14 @@ digraph tree5 {
     "Dev and Dist both present?" [shape=diamond];
 
     "List all" [shape=box, label="security find-identity -v -p codesigning\nNote SHA-1 hashes and expiry dates"];
-    "Delete expired" [shape=box, label="Open Keychain Access\nDelete expired certificate\n(check expiry with openssl x509 -enddate)"];
+    "Check expiry" [shape=box, label="Verify validity dates and team\n(check expiry with openssl x509 -enddate)"];
     "Use SHA-1" [shape=box, label="Specify exact identity by SHA-1:\nCODE_SIGN_IDENTITY = 'SHA1HASH'\nor codesign -s 'SHA1HASH'"];
     "Specify full name" [shape=box, label="Use full identity name:\nCODE_SIGN_IDENTITY =\n'Apple Distribution: Company (TEAMID)'"];
 
     "Ambiguous identity?" -> "List all" [label="first"];
     "List all" -> "Same name, different dates?" [label="inspect"];
-    "Same name, different dates?" -> "Delete expired" [label="yes, old + new cert"];
+    "Same name, different dates?" -> "Check expiry" [label="yes, old + new cert"];
+    "Check expiry" -> "Use SHA-1" [label="select current identity"];
     "Same name, different dates?" -> "Dev and Dist both present?" [label="no"];
     "Dev and Dist both present?" -> "Specify full name" [label="yes, Xcode picks wrong one"];
     "Dev and Dist both present?" -> "Use SHA-1" [label="still ambiguous"];
@@ -273,14 +274,14 @@ digraph tree6 {
 | ITMS-90035 Invalid Signature | `codesign -dvv` (Authority) and `codesign --verify --deep --strict --verbose=4` on the exported app | Sign with Apple Distribution cert; sign or remove the file it names |
 | ITMS-90161 Invalid Provisioning Profile | `security cms -D -i` on profile | Use a current App Store profile that includes the signing cert |
 | ITMS-90046 Invalid Entitlements | Step 3: three-way comparison | Add capability in portal, regenerate profile |
-| errSecInternalComponent | CI keychain setup | Unlock the keychain and run `set-key-partition-list` |
-| Ambiguous identity | `security find-identity -v` count | Delete the old cert or use SHA-1 hash |
+| errSecInternalComponent | CI keychain setup | Check access on the job keychain only (Tree 4) |
+| Ambiguous identity | `security find-identity -v` count | Select the valid identity by its SHA-1 fingerprint |
 | Entitlement mismatch | Three-way entitlement comparison | Make the profile allow everything in .entitlements |
 | Profile expired | `security cms -D` check ExpirationDate | Regenerate the profile in the portal, then download it |
 | Profile missing push | `grep aps-environment` in profile | Enable Push in portal, regenerate profile |
 | Extension signing fails | Extension target signing config | Each extension needs own profile with matching team |
 | Works locally, fails CI | CI keychain script completeness | Full setup: create, unlock, import, partition list, search list |
-| "codesign wants to access key" | Keychain access settings | `security set-key-partition-list` or Keychain Access > Get Info > Access Control |
+| "codesign wants to access key" | Keychain access settings | Review the selected key in Keychain Access > Get Info > Access Control. Avoid blanket grants. |
 | App Groups entitlement error | Three-way comparison | Add App Group in portal App ID, regenerate profile |
 | Build works, export fails | ExportOptions.plist | Verify method, profile name, team ID in plist |
 

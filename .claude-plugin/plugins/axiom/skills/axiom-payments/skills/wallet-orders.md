@@ -26,6 +26,8 @@ If any of these is false, use a Pass (for ticketing) or just send an in-app push
 
 ## Setup
 
+Review with the account owner. Certificate creation, private key export and APNs changes require explicit approval for the target account. Keep signing keys on the protected signing service, outside the order package.
+
 | Step | What |
 |------|------|
 | 1. **Create an Order Type ID** | Apple Developer portal → Identifiers → Order Type IDs → +. Reverse-DNS form: `order.com.example.shop`. Order Type IDs are independent from Pass Type IDs and Apple Pay merchant IDs. |
@@ -39,14 +41,18 @@ If any of these is false, use a Pass (for ticketing) or just send an in-app push
 
 ### Path 1 — Apple Pay Handoff (preferred, WWDC22)
 
-The cleanest path. After a successful Apple Pay payment, attach `PKPaymentOrderDetails` to the auth result. Wallet async-pulls the order package from your server.
+After a successful Apple Pay payment, attach `PKPaymentOrderDetails` to the auth result. Wallet fetches the signed order package from your server.
+
+The server assigns an `orderIdentifier` unique within its type and generates a separate token for each order (e.g. 32 random bytes from a CSPRNG, encoded as base64url). Store the pair securely and use the same values in `order.json`, the handoff and subsequent updates. Validate each `AppleOrder` token against the requested order. Never derive it from the ID or log it.
+
+Here `order` is your authenticated checkout response for that customer, with the merchant's HTTPS service URL decoded as a `URL`.
 
 ```swift
 let orderDetails = PKPaymentOrderDetails(
-    orderTypeIdentifier: "order.com.example.shop",
-    orderIdentifier: "ORD-12345",
-    webServiceURL: URL(string: "https://orders.example.com")!,
-    authenticationToken: "shared-secret-for-this-order"
+    orderTypeIdentifier: order.orderTypeIdentifier,
+    orderIdentifier: order.orderIdentifier,
+    webServiceURL: order.webServiceURL,
+    authenticationToken: order.authenticationToken
 )
 let result = PKPaymentAuthorizationResult(status: .success, errors: nil)
 result.orderDetails = orderDetails    // property; not init parameter
@@ -267,6 +273,7 @@ Cite this stack when pushing back on Wallet-Orders-for-subscriptions proposals; 
 - [ ] Universal link for "Manage Order" tested (app fallback to web)
 - [ ] Pickup orders include real geo coordinates for Maps integration
 - [ ] Apple Pay handoff path tested (`PKPaymentOrderDetails`)
+- [ ] Two orders have different IDs and tokens. The order fetch rejects the other order's token.
 - [ ] FinanceKitUI `AddOrderToWalletButton` path tested if applicable
 - [ ] Email-attachment path tested if applicable
 

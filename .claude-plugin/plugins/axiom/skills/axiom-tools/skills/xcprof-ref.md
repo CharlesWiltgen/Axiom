@@ -2,6 +2,10 @@
 
 xcprof turns an Instruments `.trace` into a structured, token-lean report for LLM consumers. It replaces the old grep-the-XML profiling pipeline: it resolves xctrace's `id`/`ref` back-references (which defeat grep), reports an **honest per-family support matrix** (never "no findings" when it means "couldn't measure"), and attributes CPU work to user code instead of burying it under `dyld`/`libsystem`.
 
+Verify the executable comes from the trusted installation before invoking it. Start with an
+existing trace when possible. Keep raw traces local and redact private symbols and network
+endpoints before sharing excerpts.
+
 ## Invocation
 
 xcprof has two front-ends over the same engine — the CLI and MCP tools; use whichever your harness provides:
@@ -74,7 +78,7 @@ With `--device`, `record` looks the device up in `xctrace list devices`. For a p
 Allocations/Leaks stay in the `memory`/`full` presets so the recording is viewable in Instruments.app, but `analyze` can't surface their data (see Honesty caveats).
 
 ```bash
-xcprof record --preset cpu --attach MyApp --time-limit 10s          # attach (no gate)
+xcprof record --preset cpu --attach MyApp --time-limit 10s          # attach to approved target
 xcprof record --allow-launch --time-limit 10s -- /path/to/MyApp     # launch
 xcprof record --preset cpu --attach MyApp --dry-run                 # preview the exact xctrace command
 xcprof record --template SwiftUI --attach MyApp --time-limit 10s    # SwiftUI (Mac or device)
@@ -88,7 +92,7 @@ xcprof record --template SwiftUI --attach MyApp --time-limit 10s    # SwiftUI (M
 - **`--allow-launch`** is required before `-- <cmd>` will execute anything.
 - **`--allow-all-processes`** is required before system-wide capture.
 - **Output sandbox.** `--output` must resolve under `XCPROF_TRACE_ROOT` (or cwd when unset); an outside path is refused unless `--allow-external-output` is passed.
-- **`--no-prompt`** is needed for non-interactive use (otherwise xctrace's privacy prompt can stall). Pass it from agents.
+- **Recording consent.** Keep privacy prompts enabled. Confirm the app, device, duration and destination with the user before recording. If a prompt needs interaction, pause for the user or analyze an existing trace. MCP recording is non-interactive, so only use it when the user has already approved that capture.
 
 ### `record` honesty caveat
 

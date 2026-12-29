@@ -94,7 +94,7 @@ App Store rejection?
 │  │  ├─ App crashed during review? → Pattern 1 (pull reviewer crash log, symbolicate FIRST)
 │  │  ├─ Placeholder content found? → Pattern 1 (search project)
 │  │  ├─ Broken links? → Pattern 1 (verify URLs)
-│  │  └─ Missing demo credentials? → Pattern 1 (provide in review notes)
+│  │  └─ Missing demo credentials? → Pattern 1 (owner fills the App Review sign-in fields)
 │  │
 │  ├─ Cites Guideline 2.3?
 │  │  ├─ Screenshots don't match app? → Pattern 2 (retake screenshots)
@@ -211,16 +211,12 @@ curl -sI "https://your-privacy-policy-url.com" | head -1
 ```
 
 #### Fix
-```swift
-// ❌ WRONG — Demo credentials that expire
-// Review Notes: "Login: test@test.com / password123"
-// (If this account expires or gets locked, instant rejection)
+Use an isolated demo account with synthetic data that will remain available through review.
+Have the account owner enter its unique credentials directly in App Store Connect's sign-in fields.
+Keep secrets out of source, prompts and free-form notes.
 
-// ✅ CORRECT — Permanent demo credentials
-// Review Notes:
-// "Demo Account: demo@yourapp.com / ReviewDemo2024!
-//  This account has pre-populated sample data.
-//  Account will not expire during review period."
+```text
+Review Notes: Use the supplied demo account to open the pre-populated sample library.
 ```
 
 ```swift
@@ -885,7 +881,7 @@ For 4.3: Our app is distinct from [similar app] — different target
 audience ([X] vs [Y]), unique features ([list]), separate branding.
 
 [Attach: screenshots of each major screen, 30-60s video walkthrough]
-Demo credentials: [username] / [password]"
+Use the demo account in the App Review sign-in fields."
 ```
 
 #### Verification

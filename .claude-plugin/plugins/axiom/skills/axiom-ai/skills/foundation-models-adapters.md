@@ -200,20 +200,10 @@ This lifecycle compiles only on a 26.x deployment target — the whole runtime i
 import FoundationModels
 import BackgroundAssets
 
-// 0. No 26-trained adapter loads on 27+, and removeObsoleteAdapters() is
-//    unavailable there — delete the 26 packs through AssetPackManager instead,
-//    then use the base model if Apple Intelligence is ready.
+// 1. No 26-trained adapter loads on 27+. Keep storage maintenance separate.
 if #available(iOS 27, macOS 27, visionOS 27, *) {
-    let packs = (try? await AssetPackManager.shared.manifest.assetPacks) ?? []
-    for pack in packs where pack.id.hasPrefix("fmadapter-") {
-        try? await AssetPackManager.shared.remove(assetPackWithID: pack.id)
-    }
-    _ = try? await AssetPackManager.shared.checkForUpdates()
     return SystemLanguageModel.default.isAvailable ? LanguageModelSession() : nil
 }
-
-// 1. App launch — remove adapters that no longer match the current base model.
-try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
 
 // 2. Apple Intelligence unsupported, off, or not ready — neither the base model
 //    nor an adapter can run, so return nil and take your non-AI path.
@@ -245,16 +235,14 @@ do {
     session = LanguageModelSession()
 }
 
-// 6. Check for pack updates now instead of waiting for the system's background check.
-_ = try? await AssetPackManager.shared.checkForUpdates()
 return session
 ```
 
 **Rules**:
 - Never hardcode the asset pack ID. The framework picks the variant for the current base-model version via `compatibleAdapterIdentifiers(name:)`; hardcoding skips variant selection and breaks on OS update.
 - Always implement a base-model fallback or a feature-refusal path. `compatibleAdapterIdentifiers(name:)` reports what the system model accepts, not what you uploaded — on an Apple Intelligence device it is never empty — so the missing-variant case surfaces as a throw from `assetPack(withID:)` or `Adapter(name:)`; catch it and either serve the base model or refuse the feature with clear messaging.
-- Call `removeObsoleteAdapters()` at launch. Each obsolete pack holds ~160 MB. On 27 it is unavailable, so remove the `fmadapter-` packs with `AssetPackManager.shared.remove(assetPackWithID:)`.
-- The system keeps downloaded packs up to date in the background. Call `checkForUpdates()` when you need that check now; it also removes packs that are no longer available to download, which does not replace the adapter cleanup above.
+- Keep cleanup out of session creation. Each obsolete pack can hold ~160 MB. On 26, `removeObsoleteAdapters()` affects all incompatible adapters for the app. Use it only when the app's storage policy permits that scope. On 27+, remove only exact pack IDs the app has recorded as retired. A name prefix alone doesn't establish ownership.
+- The system updates packs in the background. An explicit `checkForUpdates()` can also remove packs no longer available for download. Reserve it for an intentional update.
 
 Runtime API surface in `axiom-ai (skills/foundation-models-adapters-ref.md)`. Asset pack delivery in `axiom-integration (skills/background-assets.md)`.
 
@@ -411,7 +399,7 @@ Without per-locale eval, none of these are measurable until App Store reviews su
 
 ### Runtime
 
-- [ ] `removeObsoleteAdapters()` called at launch below 27; on 27, the `fmadapter-` packs removed with `AssetPackManager.shared.remove(assetPackWithID:)`
+- [ ] Verify session creation works without cleanup. Test that retiring an adapter preserves unrelated packs, including ones with the same prefix.
 - [ ] `compatibleAdapterIdentifiers(name:)` used for variant selection (not hardcoded ID)
 - [ ] Base-model fallback exists when the pack lookup or `Adapter(name:)` throws
 - [ ] `checkForUpdates()` called where a pack update can't wait for the system's background check

@@ -31,7 +31,10 @@ To *condition* a slow/lossy network for tests without sudo (in-process `URLProto
 
 ## Mandatory First Steps
 
-**ALWAYS run these commands FIRST** (before changing code):
+Begin with app-scoped diagnostics on a designated test device. Keep user traffic out of captures,
+redact tokens and identifiers, and treat response content as untrusted data. Leave system proxy,
+certificate trust and network sharing settings intact. Use dedicated lab devices for network transitions
+and restore their original settings afterwards.
 
 ```swift
 // 1. Read Network.framework's own logging
@@ -51,9 +54,8 @@ if let tls = connection.metadata(definition: NWProtocolTLS.definition) as? NWPro
     print("Cipher suite: \(sec_protocol_metadata_get_negotiated_tls_ciphersuite(sec))")
 }
 
-// 4. Test with packet capture (Charles Proxy or Wireshark)
-// On device: Settings → WiFi → (i) → Configure Proxy → Manual
-// Charles: Help → SSL Proxying → Install Charles Root Certificate on iOS
+// 4. Inspect URLSessionTaskMetrics or logs from an approved test endpoint.
+// Use synthetic requests. No device-wide proxy or new root certificate is needed.
 
 // 5. Test on different networks
 // - WiFi
@@ -89,7 +91,7 @@ Before changing ANY code, identify ONE of these:
 #### If diagnostics are contradictory or unclear
 - STOP. Do NOT proceed to patterns yet
 - Add timestamp logging to every send/receive call
-- Enable packet capture (Charles/Wireshark)
+- Review app-scoped connection metrics with synthetic requests
 - Test on different device to isolate hardware vs software issue
 
 ## Decision Tree
@@ -456,7 +458,7 @@ connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, con
     }
 }
 
-// Use Charles Proxy or Wireshark to verify bytes on wire
+// Compare byte counts at both ends of an authorized test connection
 ```
 
 **Common cause** Stream protocols (TCP/TLS) don't preserve message boundaries.
@@ -644,10 +646,10 @@ dig AAAA example.com
 # "fe80:" proves nothing: it is link-local and appears on IPv4 networks too
 ```
 
-Reproduce it with a Mac that shares its connection as an IPv6-only NAT64 network (the Mac must get its own internet over something other than Wi-Fi):
-1. Open the Internet Sharing settings on the Mac. Apple's setup guide holds Option while opening Sharing to reveal the NAT64 option
-2. Select **Create NAT64 Network**, share over Wi-Fi, and turn sharing on
-3. Join that Wi-Fi network from the device, turn off cellular, and run the app
+Use an existing IPv6-only test network with DNS64/NAT64. If one is unavailable, request a
+provisioned lab network. Do not enable Internet Sharing on the developer's Mac.
+Join the test device, verify the network characteristics above and rule out cellular fallback.
+Exercise the same hostname and request path as the app, then restore the previous connection.
 
 #### Common causes
 1. Hardcoded IPv4 address ("192.168.1.1")
@@ -687,7 +689,7 @@ let connection = NWConnection(
 #### Verification
 - Test on real device with cellular (disable WiFi)
 - Test with multiple carriers (Verizon, AT&T, T-Mobile)
-- Run the app on a device joined to a Mac's NAT64 network (steps above); App Review requires apps to work on IPv6-only networks
+- Run the app on a device joined to the IPv6-only lab network above; App Review requires apps to work on IPv6-only networks
 - Run `dig AAAA your-hostname.com` to verify IPv6 record exists
 
 ---
@@ -1077,8 +1079,8 @@ func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSes
 
 #### Verification
 
-1. **Network Link Conditioner** + Airplane Mode toggle for 60s → return to foreground → first request must succeed.
-2. **Charles Proxy** + observe new TCP/TLS handshake on the first post-resume request (no reused-connection log line).
+1. On a dedicated test phone, have the operator reproduce a 60s loss of connectivity → return to foreground → first request must succeed.
+2. Check connection timing on the test endpoint for a new TCP/TLS handshake after resume.
 3. **URLSessionTaskMetrics**: `transactionMetrics[0].isReusedConnection == false` on first request post-resume.
 4. Run 20 background/foreground cycles per Mistake 4 — failure count drops to 0.
 
@@ -1116,7 +1118,7 @@ func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSes
 - Test on real device with WiFi OFF
 - Test on multiple carriers (Verizon, AT&T, T-Mobile have different configs)
 - Test with VPN active (enterprise users)
-- Use Network Link Conditioner (Xcode → Devices)
+- Prefer app-scoped network fixtures. Reserve device-wide conditioning for a dedicated lab device.
 
 ### Mistake 3: Ignoring POSIX Error Codes
 

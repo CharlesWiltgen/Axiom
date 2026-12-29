@@ -33,7 +33,7 @@ The retained log is the primary compiler source; test results and validated Swif
 These are real questions developers ask that this skill is designed to answer:
 
 #### 1. "I added a Swift Package but I'm getting 'No such module' errors. The package is in my Xcode project but won't compile."
-→ The skill covers SPM resolution workflows, package cache clearing, and framework search path diagnostics
+→ The skill covers SPM resolution workflows, package cache isolation, and framework search path diagnostics
 
 #### 2. "The build is failing with 'Multiple commands produce' the same output file. How do I figure out which files are duplicated?"
 → The skill shows how to identify duplicate target membership and resolve file conflicts in build settings
@@ -65,7 +65,7 @@ If you see ANY of these, suspect dependency problem:
 Build failing?
 ├─ "No such module XYZ"?
 │  ├─ After adding SPM package?
-│  │  └─ Check the target lists the package's product → re-resolve packages, clean this project's DerivedData
+│  │  └─ Check the target lists the package's product → re-resolve packages in fresh DerivedData
 │  ├─ After pod install?
 │  │  └─ Check Podfile.lock conflicts
 │  └─ Framework not found?
@@ -73,7 +73,7 @@ Build failing?
 ├─ "Multiple commands produce"?
 │  └─ Two build tasks write one path; the error names them (Issue 3)
 ├─ SPM resolution hangs?
-│  └─ Check network and repository access; clear the SwiftPM cache only for a fetch or cache error
+│  └─ Check network and repository access. For a cache error, retry without the repository cache
 └─ Version conflicts?
    └─ Use dependency resolution strategies below
 ```
@@ -86,39 +86,22 @@ Build failing?
 
 First check that the failing target lists the package's product (target → General → Frameworks, Libraries, and Embedded Content). A package added to the project but not to the target gives the same error, and no cleaning fixes it.
 
-**❌ WRONG**:
+**After confirming a package-resolution cause**, use a fresh DerivedData directory for this attempt. Preserve the existing build and its logs. Resolve only trusted dependencies within the user's scope for network access. Use the same workspace or project, scheme and package settings as the failing build. For a locked build, keep `-onlyUsePackageVersionsFromResolvedFile` in `ARGS`.
+
 ```bash
-# Rebuilding without cleaning
-xcodebuild build
+# Run in a script. Stop if setup or resolution fails and read the error.
+DD=$(mktemp -d "${TMPDIR:-/tmp}/package-build.XXXXXX") || exit 1
+ARGS=(-workspace YourApp.xcworkspace -scheme YourScheme -derivedDataPath "$DD")
+xcodebuild -resolvePackageDependencies "${ARGS[@]}" || exit 1
 ```
 
-**✅ CORRECT** (after confirming a package-resolution cause):
-```bash
-# Remove only THIS project's DerivedData folder; other projects and running builds use the rest
-DD_SETTINGS=$(mktemp "${TMPDIR:-/tmp}/build-settings.XXXXXX")
-# Pass the same -workspace or -project as the build (a CocoaPods folder has both)
-xcodebuild -showBuildSettings -workspace YourApp.xcworkspace -scheme YourScheme > "$DD_SETTINGS"
-PROJECT_DD=$(sed -n 's/^ *BUILD_DIR = \(.*\)\/Build\/Products$/\1/p' "$DD_SETTINGS" | head -1)
-case "$PROJECT_DD" in
-  "$HOME/Library/Developer/Xcode/DerivedData/"?*) rm -rf "$PROJECT_DD" ;;
-  *) echo "Not under the default DerivedData: '$PROJECT_DD'; inspect before deleting" ;;
-esac
+Review any `Package.resolved` changes before rebuilding in the same directory and shell (see "Capture Build and Test Diagnostics" above).
 
-# Resolve packages again; if this fails, stop here and read the error
-xcodebuild -resolvePackageDependencies -workspace YourApp.xcworkspace -scheme YourScheme
+```bash
+"$AXBUILD" xcodebuild build "${ARGS[@]}" -destination "<ACTUAL_DESTINATION>"
 ```
 
-Once resolution succeeds:
-```bash
-# Clean build, captured with axbuild ("Capture Build and Test Diagnostics" above)
-"$AXBUILD" xcodebuild clean build -workspace YourApp.xcworkspace -scheme YourScheme \
-  -destination "<ACTUAL_DESTINATION>"
-```
-
-If resolution fails with a version conflict, go to Issue 5: clearing a cache can't fix one. Only for a fetch or cache error, clear the SwiftPM cache by hand and resolve again. Every project on this Mac shares that cache, so ask first:
-```bash
-rm -rf ~/Library/Caches/org.swift.swiftpm
-```
+If resolution fails with a version conflict, go to Issue 5. For a fetch error, check connectivity and repository access first. For a suspected repository cache error, add `-disablePackageRepositoryCache` to `ARGS` for the retry. That may fetch packages again without deleting the shared SwiftPM cache.
 
 ### Issue 2: CocoaPods Conflicts
 
@@ -140,16 +123,10 @@ pod 'Alamofire', '~> 5.8.0'  # Not just 'Alamofire'
 pod 'SwiftyJSON', '5.0.1'     # Exact version if needed
 ```
 
-**Clean reinstall**:
+**Reinstall locked versions** in a trusted checkout after checking for local edits in `Pods/`. If the Podfile and lockfile disagree, review the intended changes before updating dependencies.
+
 ```bash
-# Remove all pods. Keep Podfile.lock: without it, every pod can move to a newer version
-rm -rf Pods/
-
-# Reinstall the locked versions
-pod install
-
-# Open workspace (not project!)
-open YourApp.xcworkspace
+pod install --deployment && open YourApp.xcworkspace
 ```
 
 ### Issue 3: Multiple Commands Produce Error
@@ -205,10 +182,7 @@ cat Package.resolved
 swift package resolve
 ```
 
-`swift package update` moves every package to the newest version its requirements allow. Delete `Package.resolved` only when SwiftPM reports it "corrupted or malformed", and keep a copy to compare: without it, every dependency can move.
-```bash
-cp Package.resolved Package.resolved.bak && rm Package.resolved && swift package resolve
-```
+`swift package update` moves every package to the newest version its requirements allow. If SwiftPM reports a corrupted or malformed `Package.resolved`, preserve the original and compare it with a known-good revision. Prefer restoring the intended pins. Regenerate only with approval, then review the full diff before building.
 
 ### Issue 6: `-ld_classic` Silently Ignored (Xcode 27)
 
@@ -502,6 +476,8 @@ When using CocoaPods, always open .xcworkspace not .xcodeproj
 
 ## Command Reference
 
+Choose only the operation needed. Updates, deintegration and cleanup change project state and require authorization.
+
 ```bash
 # CocoaPods
 pod install                    # Install dependencies
@@ -514,8 +490,6 @@ pod deintegrate                # Remove CocoaPods from project
 swift package resolve          # Resolve dependencies
 swift package update           # Update dependencies
 swift package show-dependencies --force-resolved-versions # Show dependency tree, leave Package.resolved alone
-swift package reset            # Delete this package's .build directory
-swift package purge-cache      # Clear the SwiftPM cache every project shares
 xcodebuild -resolvePackageDependencies  # Xcode's SPM resolve
 
 # Carthage
