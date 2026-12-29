@@ -16,7 +16,7 @@ An iOS, iPadOS, watchOS or visionOS app skips all three. If you've shipped nativ
 
 ## Pre-Flight Web Checklist (MIG p.10)
 
-Run before writing any JavaScript. Skipping any item produces silent merchant-validation failures that surface only at the first checkout.
+Review these prerequisites before writing JavaScript. Start with read-only checks. Domain verification file deployments, firewall changes, certificate exports and live requests require the responsible operator's approval for the specific merchant, host and environment. Record the existing configuration and a recovery plan before changing it.
 
 | Step | Owner | What |
 |------|-------|------|
@@ -24,13 +24,15 @@ Run before writing any JavaScript. Skipping any item produces silent merchant-va
 | **Domain registered AND verified** | Account admin | Add domain in Certificates, IDs & Profiles → Merchant IDs → your ID → Merchant Domains → Add. Enter the fully qualified domain name, download `apple-developer-merchantid-domain-association.txt`, and place it under `/.well-known/` on that domain (each subdomain is registered and verified separately). **Domain cannot be behind a redirect or proxy** — must be directly reachable by Apple's IPs. Verification expires with the domain's SSL certificate: renew the SSL certificate before it lapses (Apple detects the renewal) or redo verification. |
 | **Merchant Identity Certificate** created and exported | Developer | RSA 2048-bit key in Keychain. Export as `.p12` with password. Split into `ApplePay.crt.pem` and `ApplePay.key.pem` via `openssl pkcs12` for server use (commands below). |
 | **Cert tested** via curl to `apple-pay-gateway-cert.apple.com` | Developer | One-shot validation that your cert + domain + merchant ID work. Test before any frontend work. |
-| **Allow Apple's IPs in firewall** | Server admin | Apple publishes the IP list at `/applepayontheweb/setting-up-your-server`. Domain verification fails silently if Apple can't reach your `.well-known/` file. |
+| **Check firewall policy for Apple endpoints** | Server admin | Apple publishes the IP list at `/applepayontheweb/setting-up-your-server`. Domain verification fails silently if Apple can't reach your `.well-known/` file. |
 
 ### Exporting the Merchant Identity Certificate (MIG p.10–11)
 
 ```bash
-# Export from Keychain as ApplePayMerchantID_and_privatekey.p12 with a password,
-# then split:
+# For an authorized operator in a fresh, private directory outside source control and the web root.
+# Export a password-protected .p12 and use interactive prompts for both passphrases.
+# Keep the extracted private key encrypted.
+umask 077
 
 openssl pkcs12 -in ApplePayMerchantID_and_privatekey.p12 \
     -out ApplePay.crt.pem -nokeys
@@ -42,7 +44,8 @@ openssl pkcs12 -in ApplePayMerchantID_and_privatekey.p12 \
 ### Test cert + domain via curl (MIG p.11)
 
 ```bash
-curl --location 'https://apple-pay-gateway-cert.apple.com/paymentservices/paymentSession' \
+curl --disable --silent --show-error --fail --output /dev/null --write-out '%{http_code}\n' \
+    'https://apple-pay-gateway-cert.apple.com/paymentservices/paymentSession' \
     --header 'Content-Type: text/plain' \
     --data '{
       "merchantIdentifier": "merchant.com.example.shop",
@@ -54,7 +57,7 @@ curl --location 'https://apple-pay-gateway-cert.apple.com/paymentservices/paymen
     --key ApplePay.key.pem
 ```
 
-A successful response is an opaque session JSON blob. If you get nothing or a TLS error, the cert + domain pair is broken — **don't proceed to frontend**. Common failure modes are documented in `payments-diag.md`.
+This sandbox check prints only the HTTP status and discards the session. Require a successful curl exit and a 2xx response. Don't follow redirects or log the session. For errors, see `payments-diag.md`. In the actual checkout, request a fresh session.
 
 > "It is important that this object is not inspected, parsed or modified in any way. Apple may update the contents of this object from time to time with changes and enhancements." — MIG p.12
 
@@ -383,7 +386,7 @@ If you already use the SDK button at version 1.2.0+, you get scan-to-pay for fre
 | Apple Pay sandbox tester accounts | Sign-in flow same as native; sandbox FPANs work in Safari / Chrome / Edge / Firefox |
 | `applepaydemo.apple.com` | **Use this.** Apple's interactive demo shows correct flow patterns. Treat it as a tool, not just a doc — it's the fastest way to verify your environment works end-to-end. |
 | Curl test (MIG p.11) | Validates merchant identity cert + domain *before* you wire frontend |
-| Real cards in production | Sandbox is for flow validation; only production proves end-to-end works |
+| Production verification | Sandbox validates the flow. Only the authorized payments team should test real charges under an approved plan. |
 
 ## Anti-Patterns
 
@@ -394,7 +397,7 @@ If you already use the SDK button at version 1.2.0+, you get scan-to-pay for fre
 | Hardcoding the validation URL | Apple may route different domains differently | Always use `event.validationURL` |
 | Inspecting / modifying the merchant session object | Opaque schema; modification breaks validation | Pass through verbatim |
 | Domain behind CDN with redirect or proxy | Domain verification fails silently | Direct HTTPS access from Apple IPs |
-| `apple-developer-merchantid-domain-association.txt` not under `/.well-known/` on the registered domain | Apple fetches it from the location the portal specifies on each registered FQDN | Move file; re-verify |
+| `apple-developer-merchantid-domain-association.txt` not under `/.well-known/` on the registered domain | Apple fetches it from the location the portal specifies on each registered FQDN | Have the domain owner deploy and re-verify the file |
 | Using `canMakePaymentsWithActiveCard()` | Superseded WWDC24 | Switch to `ApplePaySession.applePayCapabilities()` |
 | Apple Pay below other payment methods | AUG parity violation | Promote to at-least-equal prominence |
 | Apple Pay not the primary option when active card detected | AUG primary-option violation | Make it primary when `paymentCredentialsAvailable` (pre-selecting is Apple's example) |
@@ -425,8 +428,8 @@ When merchant validation breaks in production with a deadline (launch day, activ
 
 | # | Action | Why this order |
 |---|--------|---------------|
-| 1 | **MIG p.11 curl** against `apple-pay-gateway.apple.com` (production) or `apple-pay-gateway-cert.apple.com` (sandbox) using prod merchant identity cert + key + the EXACT `initiativeContext` your frontend sends | Tests cert + key + domain registration + outbound network + Apple-side health in one shot. Almost every other check is a subset of what this proves. |
-| 2 | If curl returns session JSON but live flow still fails: cert is fine, `initiativeContext` mismatch is the next suspect — diff the curl `initiativeContext` against the actual `validationURL` event payload. www-vs-apex, port numbers, and trailing-dot variants all silently fail. | Curl proving the cert pair works narrows the search to context. |
+| 1 | **MIG p.11 curl** against `apple-pay-gateway.apple.com` (production) or `apple-pay-gateway-cert.apple.com` (sandbox) using the approved identity for that environment and the exact `initiativeContext` your frontend sends | Tests cert + key + domain registration + outbound network + Apple-side health in one shot. Almost every other check is a subset of what this proves. |
+| 2 | If curl succeeds but the live flow fails, compare the test `initiativeContext` with the live request's verified domain. www-vs-apex, port numbers, and trailing-dot variants all silently fail. | Curl proving the cert pair works narrows the search to context. |
 | 3 | If curl fails with TLS error: `openssl x509 -noout -dates` on the cert file, plus modulus-match against the key | Distinguishes expiry from cert/key mismatch. |
 | 4 | If curl fails connection-reset / hang: domain-association file at `/.well-known/`, then Apple IP allowlist on egress firewall | Connection failure = DNS / network / `.well-known` issue, not cert issue. |
 
@@ -446,8 +449,8 @@ The AUG text has no outage exception: any page that accepts other payment method
 ## TLS / Cert Debug Checklist
 
 - [ ] `ApplePay.crt.pem` includes only the certificate (no key bytes)
-- [ ] `ApplePay.key.pem` is unencrypted (or your server is configured with the passphrase)
-- [ ] Server presents both client cert + private key on outbound TLS to `apple-pay-gateway.apple.com`
+- [ ] `ApplePay.key.pem` is encrypted and restricted to the service account. The server retrieves the passphrase from a secret manager.
+- [ ] Server presents the client certificate to `apple-pay-gateway.apple.com` and proves possession of the private key locally. Never transmit the private key.
 - [ ] Cert hasn't expired (Merchant Identity Cert and Payment Processing Cert both expire — track separately)
 - [ ] Cert matches the merchant ID in the request body (`merchantIdentifier`)
 - [ ] `initiativeContext` matches a verified domain registered under the same merchant ID
@@ -458,7 +461,7 @@ The AUG text has no outage exception: any page that accepts other payment method
 - [ ] Button renders on Safari (Mac, iOS, iPadOS, visionOS)
 - [ ] Button renders on Chrome / Edge / Firefox via JS SDK 1.2.0+ (third-party browser scan-to-pay)
 - [ ] Sandbox flow exercised end-to-end with sandbox tester + sandbox FPANs
-- [ ] Production flow exercised with real cards on multiple devices
+- [ ] Payments team verified the live flow on multiple devices under an approved test plan
 - [ ] `applePayCapabilities()` decision tree exercised: `paymentCredentialsAvailable` (primary), `paymentCredentialStatusUnknown` (visible), `paymentCredentialsUnavailable` (offered, not default), `applePayUnsupported` (hidden)
 - [ ] Error paths via `ApplePayError` exercised (shipping, contact, coupon)
 - [ ] Recurring / automatic / deferred variants tested if applicable

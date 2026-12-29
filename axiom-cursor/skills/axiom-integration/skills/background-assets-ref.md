@@ -941,7 +941,7 @@ try await AssetPackManager.shared.ensureLocalAvailability(of: pack)
 static func removeObsoleteAdapters() throws
 ```
 
-Removes adapter asset packs that no longer match any current base model. Below 27, call it at app launch and after OS upgrades. It's unavailable inside an `if #available(iOS 27, …)` branch; there, remove the `fmadapter-` packs with `AssetPackManager.shared.remove(assetPackWithID:)` (see Pattern 3).
+Removes obsolete adapters across the app on OS 26. Reserve it for explicitly requested cleanup. On 27+, this API is unavailable. Use the app's inventory of retired pack IDs and verify them against the manifest before removal. See `axiom-ai (skills/foundation-models-adapters-ref.md)`.
 
 ---
 
@@ -1024,21 +1024,13 @@ import FoundationModels
 @MainActor
 final class AdapterLifecycle {
     func prepare(name: String) async throws -> LanguageModelSession {
-        // No 26-trained adapter loads on 27+, and removeObsoleteAdapters() is
-        // unavailable there. Remove the packs directly, then use the base model
+        // Preparing a session never removes downloaded packs.
         if #available(iOS 27, macOS 27, visionOS 27, *) {
-            let packs = (try? await AssetPackManager.shared.manifest.assetPacks) ?? []
-            for pack in packs where pack.id.hasPrefix("fmadapter-") {
-                try? await AssetPackManager.shared.remove(assetPackWithID: pack.id)
-            }
             guard SystemLanguageModel.default.isAvailable else {
                 throw AdapterError.appleIntelligenceUnavailable
             }
             return LanguageModelSession()
         }
-
-        // Clean up adapters that don't match this OS version
-        try SystemLanguageModel.Adapter.removeObsoleteAdapters()
 
         // Unsupported, off or not ready: neither model can respond
         guard SystemLanguageModel.default.isAvailable else {

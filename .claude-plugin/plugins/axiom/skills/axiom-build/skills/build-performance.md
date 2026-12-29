@@ -28,7 +28,7 @@ The build-optimizer agent scans for common issues and recommends fixes, each wit
 
 ## Project selection and effective settings
 
-The `.xcodeproj` container holds `project.pbxproj` or JSON5 `project.xcproj`. Use Glob for both filenames at any depth and exclude dependency/cache folders. Check `command -v xcproject`. If that finds nothing, use `<plugin-root>/tools/xcproject` wherever this file says `xcproject`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of a loaded Axiom skill (load `axiom-tools` if none is); on Codex, it is the plugin root named in Axiom's startup context. Failing that, use `npx -y -p axiom-mcp xcproject` wherever this file says `xcproject`. With `xcproject` available:
+The `.xcodeproj` container holds `project.pbxproj` or JSON5 `project.xcproj`. Use Glob for both filenames at any depth and exclude dependency/cache folders. Use a trusted local copy of `xcproject`. Check that the executable resolves to the expected installation outside the project. If the plugin bundles it, prefer the verified absolute path from that installation. If unavailable, skip the helper commands and read the files directly as described below. Don't download or install a helper for this check. Substitute the verified absolute path wherever the examples use `xcproject`.
 
 ```bash
 xcproject discover --root .
@@ -70,25 +70,35 @@ If `xcproject` is unavailable, Read both-format declarations and included xcconf
 
 **Why**: One run is noise. A baseline with its spread is what separates a real gain from a lucky run.
 
-After one warm-up build, time each build type at least 3 times with the same scheme, configuration, destination and DerivedData path. Use wall-clock time: axbuild's `command.durationMs`, or `time` with output redirected to a file (never piped).
+After one warm-up build, time each build type at least 3 times with the same scheme, configuration and destination. Reuse the DerivedData path except for cold builds. Use wall-clock time: axbuild's `command.durationMs`, or `time` with output redirected to a file (never piped).
 
 | Build type | Before each run | What it measures |
 |---|---|---|
-| Cold clean | `rm -rf "$DD"` | everything, nothing cached |
+| Cold clean | Use a fresh DerivedData directory for each run | starts with empty build and compilation caches |
 | Clean | `xcodebuild "${ARGS[@]}" clean > "$LOGS/clean-$N.log" 2>&1` (untimed) | with compilation caching on this keeps `$DD/CompilationCache.noindex`, so it is a warm-cache build (Pattern 9) |
 | Zero-change | nothing | fixed overhead floor: whatever the zero-change log still runs (script phases without declared outputs always do) |
 | Incremental | a different body edit in one representative file each run (e.g. set a literal to the run number); revert after, then rebuild once untimed | the edit loop. With caching on, a repeated edit or a bare `touch` replays from the cache instead of compiling. In a multi-module project, also try a public-declaration edit, which may rebuild dependents |
 
 ```bash
 # Dedicated DerivedData (the cache lives inside it), packages outside it so a cold clean doesn't time downloads, logs outside the repo.
-DD="${TMPDIR:-/tmp}/build-bench-dd"; PKGS="${TMPDIR:-/tmp}/build-bench-packages"; LOGS="${TMPDIR:-/tmp}/build-bench-logs"; mkdir -p "$LOGS"
+# Once per benchmark session, in a script:
+BENCH=$(mktemp -d "${TMPDIR:-/tmp}/build-bench.XXXXXX") || exit 1
+PKGS="$BENCH/packages"
+LOGS="$BENCH/logs"
+mkdir "$LOGS" || exit 1
+
+# Before each run, set DESTINATION, TYPE (cold, clean, zero or incremental) and N (run number).
+DD="$BENCH/derived"
+if [ "$TYPE" = cold ]; then
+  DD=$(mktemp -d "$BENCH/cold.XXXXXX") || exit 1
+fi
 ARGS=(-scheme YourScheme -configuration Debug -destination "$DESTINATION" -derivedDataPath "$DD" -clonedSourcePackagesDirPath "$PKGS")
 pgrep -lx xcodebuild; echo "pgrep exit=$?"
-# Set DESTINATION, TYPE and N; each run appends its wall-clock time to times-$TYPE.txt (bash `real`, zsh `total`).
+# Apply the preparation in the table above. Each run appends wall time to times-$TYPE.txt.
 { time xcodebuild "${ARGS[@]}" build -showBuildTimingSummary > "$LOGS/bench-$TYPE-$N.log" 2>&1 ; } 2>> "$LOGS/times-$TYPE.txt"
 ```
 
-Report each type's median and min–max. Call a change an improvement only when its median falls outside the baseline's min–max; a wide spread (thermal throttling, indexing, another build) means rerun, not conclude. In Xcode: Product → Perform Action → Build With Timing Summary.
+Allow space for each cold build and record the private benchmark directory for cleanup after reviewing the logs. Report each type's median and min–max. Call a change an improvement only when its median falls outside the baseline's min–max; a wide spread (thermal throttling, indexing, another build) means rerun, not conclude. In Xcode: Product → Perform Action → Build With Timing Summary.
 
 **Timing-summary categories are cumulative task time, not wall clock.** Xcode runs tasks in parallel, so `SwiftCompile | 128.4 seconds` can exceed the whole build's duration. A large category shows workload; only the Build Timeline (Step 2) shows whether it is on the critical path. A serial category (script phases, codesign) that is a large share of wall-clock time is the bottleneck even when other categories' totals are larger.
 
@@ -512,7 +522,7 @@ App:       ░░░░░░███████████
 
 **Enable**: `COMPILATION_CACHE_ENABLE_CACHING = YES` ("Enable Compilation Caching"). It is off unless set; new-project templates don't set it. Set it in the project, in an xcconfig, or in per-user project settings to try it without committing anything. Local Swift package targets are cached when the setting is only at project level; remote packages are unverified.
 
-**Where the cache lives**: `$DD/CompilationCache.noindex` when `-derivedDataPath $DD` is passed, otherwise in the per-user Developer Tools cache. `xcodebuild clean` keeps it, so after the first build "clean" builds are warm-cache builds. Delete it to measure a cold build (Step 1).
+**Where the cache lives**: `$DD/CompilationCache.noindex` when `-derivedDataPath $DD` is passed, otherwise in the per-user Developer Tools cache. `xcodebuild clean` keeps it, so after the first build "clean" builds are warm-cache builds. Use a fresh DerivedData path to measure a cold build (Step 1).
 
 **Verify it is working**:
 ```bash
@@ -700,7 +710,7 @@ Report wall-clock change per build type, plus its range. If timing-summary total
 ### Problem: Builds Still Slow After Optimizations
 
 **Check**:
-1. Same build type, DerivedData path and run count as the baseline? (With caching on, `xcodebuild clean` keeps the cache; see Step 1)
+1. Same build type, DerivedData reuse policy and run count as the baseline? (With caching on, `xcodebuild clean` keeps the cache; see Step 1)
 2. Are you measuring the right build? (Debug vs Release)
 3. Is your machine thermal throttling? (`pmset -g therm` reports recorded thermal warnings)
 4. Are other apps using CPU? (Quit Xcode, Docker, VMs during measurement)

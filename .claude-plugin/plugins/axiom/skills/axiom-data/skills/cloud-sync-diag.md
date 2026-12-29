@@ -148,7 +148,7 @@ CloudKit data not syncing?
 │       1. Save of an undeployed type or field → CKError.invalidArguments ("… in production schema")
 │       2. Query on an undeployed record type → CKError.unknownItem
 │       3. Query on a field that isn't marked queryable → CKError.invalidArguments
-│       → Fix: CloudKit Console → Deploy Schema Changes
+│       → Compare schemas in CloudKit Console. Have the release owner review and approve any deployment.
 │
 ├─ CKError.networkUnavailable?
 │   └─ No internet connection
@@ -574,8 +574,8 @@ if let removeError { throw removeError }
    - Are old and new versions compatible?
 
 4. **Test on clean device**:
-   - Factory reset device or use new test device
-   - Sign into iCloud
+   - Use a dedicated test device with no app data. Keep the affected device intact.
+   - Sign into iCloud with a test account
    - Install app
    - Does sync work on fresh install?
 

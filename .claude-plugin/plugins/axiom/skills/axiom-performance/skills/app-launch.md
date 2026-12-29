@@ -247,10 +247,10 @@ A notification tap is a launch entry path that arrives with a deep-link/action p
 # Headless launch profile
 xctrace record --template 'App Launch' --launch -- /path/to/Your.app
 
-# Clean-boot a dedicated simulator for consistent dev-time measurement (real device for real numbers);
-# erase deletes every app and its data on that device
-# `;` not `&&`: shutdown exits non-zero on an already-shut-down device; erase still refuses a booted one
-xcrun simctl shutdown <device-udid>; xcrun simctl erase <device-udid> && xcrun simctl boot <device-udid>
+# For first-install checks, provision a fresh dedicated simulator and select its UDID.
+# Boot only if shut down. Keep existing devices and their data intact.
+xcrun simctl list devices
+xcrun simctl boot "${TEST_UDID:?Choose the new test simulator}"
 
 # Send a test push to a booted simulator (notification-launch testing)
 xcrun simctl push <device-udid> com.example.app payload.apns

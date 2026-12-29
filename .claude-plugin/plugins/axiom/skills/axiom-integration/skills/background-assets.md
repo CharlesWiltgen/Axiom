@@ -279,35 +279,27 @@ import BackgroundAssets
 import FoundationModels
 
 func adapterSession() async -> LanguageModelSession? {
-    // No 26-trained adapter loads on 27+, and removeObsoleteAdapters() is unavailable
-    // there. Remove the packs directly, then use the base model.
+    // Session creation leaves installed packs intact. On 27+ use the base model.
     if #available(iOS 27, macOS 27, visionOS 27, *) {
-        let packs = (try? await AssetPackManager.shared.manifest.assetPacks) ?? []
-        for pack in packs where pack.id.hasPrefix("fmadapter-") {
-            try? await AssetPackManager.shared.remove(assetPackWithID: pack.id)
-        }
         return SystemLanguageModel.default.isAvailable ? LanguageModelSession() : nil
     }
-
-    // 1. Clean up adapters that no longer match the current base model.
-    try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
 
     // Apple Intelligence is unsupported, off or not ready: no session can respond.
     guard SystemLanguageModel.default.isAvailable else { return nil }
 
-    // 2. Pick the adapter variant that matches the current system model.
+    // Pick the adapter variant that matches the current system model.
     guard let assetPackID = SystemLanguageModel.Adapter
         .compatibleAdapterIdentifiers(name: "MyAdapter").first else {
         return nil  // The device doesn't support Apple Intelligence
     }
 
     do {
-        // 3. Start the download and wait for it. Iterating statusUpdates alone never
-        //    starts an onDemand download; use it alongside this call for progress UI.
+        // Start the download and wait for it. Iterating statusUpdates alone never
+        // starts an onDemand download; use it alongside this call for progress UI.
         let pack = try await AssetPackManager.shared.assetPack(withID: assetPackID)
         try await AssetPackManager.shared.ensureLocalAvailability(of: pack)
 
-        // 4. Load it.
+        // Load it.
         let adapter = try SystemLanguageModel.Adapter(name: "MyAdapter")
         return LanguageModelSession(model: SystemLanguageModel(adapter: adapter))
     } catch {
@@ -403,7 +395,7 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 - Ship the one adapter as an `onDemand` asset pack
 - Look up its ID via `compatibleAdapterIdentifiers(name:)`; never hardcode it
 - Catch the failure and use the base model, or refuse the feature with a clear message
-- At launch, run `removeObsoleteAdapters()` below 27; on 27, where it's unavailable, remove the `fmadapter-` packs with `remove(assetPackWithID:)`
+- Keep cleanup separate from launch. See `axiom-ai (skills/foundation-models-adapters-ref.md)` for opt-in maintenance and exact retired pack IDs.
 
 **Pushback template**: "One adapter is right: toolkit 26.0.0 is the last one Apple released. What we can't do is make it the only path. Every device that updates to 27 loses it, and we can't retrain for 27. Let me wire a base-model fallback before we ship."
 
@@ -423,7 +415,7 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 ### Lifecycle
 
 - [ ] App calls `remove(assetPackWithID:)` when done with a pack?
-- [ ] For Foundation Models adapters (26-era; obsoleted at 27.0): `SystemLanguageModel.Adapter.removeObsoleteAdapters()` called at launch below 27, and the `fmadapter-` packs removed with `remove(assetPackWithID:)` on 27?
+- [ ] Is adapter cleanup a separate maintenance operation, scoped to retired packs rather than a name prefix?
 - [ ] App awaits `ensureLocalAvailability(of:)` (or checks `AssetPack.Status`) before consuming pack contents, even for `essential` packs?
 - [ ] Error handling for `ManagedBackgroundAssetsError.assetPackNotFound` and `ManagedBackgroundAssetsError.fileNotFound`?
 - [ ] Error handling for `BAErrorCode.downloadBackgroundActivityProhibited` (foreground fallback)?

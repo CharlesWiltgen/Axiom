@@ -135,7 +135,8 @@ let prepared = try await AIModel.specialize(contentsOf: modelURL,
 _ = prepared
 ```
 
-- **`AIModelCache`** — `.default`; `init?(appGroup:)` to **share one cache across apps in an app group**; `model(for:options:) throws -> AIModel?` (nil = not specialized yet); `deleteEntry(for:options:)`/`deleteEntries(for:)`/`deleteAll()`; `Policy` (`.default`/`.persistent`; `.persistent` is unavailable on tvOS) with `PurgeConditions` (`.storagePressure`, `.sourceAssetChangedOrDeleted`).
+- **`AIModelCache`** — `.default`; `init?(appGroup:)` to **share one cache across apps in an app group**; `model(for:options:) throws -> AIModel?` (nil = not specialized yet); `Policy` (`.default`/`.persistent`; `.persistent` is unavailable on tvOS) with `PurgeConditions` (`.storagePressure`, `.sourceAssetChangedOrDeleted`).
+- **Cache maintenance** — Inspect the affected model and options first. To retire one specialization, use `deleteEntry(for:options:)`. `deleteEntries(for:)` covers every variant of one model. Reserve `deleteAll()` for an intentional full reset of an isolated cache. An app group can have other consumers, and rebuilding specializations costs time.
 - **`SpecializationOptions`** — `.default`, `.cpuOnly`, `init(preferredComputeUnitKind:)`, `expectFrequentReshapes`. `ComputeUnitKind` is `.cpu`/`.gpu`/`.neuralEngine` with `static var availableKinds`.
 - **Ahead-of-time compilation** — move the expensive compilation step to your dev machine with the `coreai-build` CLI: `xcrun coreai-build compile MyModel.aimodel --platform iOS` (emit per-architecture compiled models). The device still specializes, but with far less work, so it finishes much faster. See the *Compiling Core AI models ahead of time* article. Detect the device architecture (`AIModel.deviceArchitectureName`) and fetch the matching compiled asset.
 - **Large models** (>1 GB) — don't bundle them into the app download (it taxes every user, including those who never use the feature). Deliver on demand with **Background Assets**, triggered when the user opts in — see `axiom-integration` (skills/background-assets.md).
@@ -192,7 +193,7 @@ NDArray(shape:scalarType:[strides:][interleaveLayout:]) ; .scalarType/.shape/.st
   .mutableView(as:) -> MutableView<T> ; .view(as:) -> View<T> ; .rawView()/.mutableRawView()
   NDArray.ScalarType: .float32/.float16/.bfloat16/.int4/.int8/.float8e4m3fn/… (CaseIterable)
 AIModelAsset(contentsOf:) ; AIModelAsset.isValid(at:) ; .metadata ; .summary(includingStatistics:)
-AIModelCache.default ; init?(appGroup:) ; .model(for:options:) ; .deleteAll() ; .Policy(.default/.persistent)
+AIModelCache.default ; init?(appGroup:) ; .model(for:options:) ; .deleteEntry(for:options:) ; .Policy(.default/.persistent)
 SpecializationOptions(.default/.cpuOnly/init(preferredComputeUnitKind:)) ; ComputeUnitKind(.cpu/.gpu/.neuralEngine)
 
 # Python (off-device, pip — not OS-gated):

@@ -61,11 +61,12 @@ Starting a port to Metal?
 
 ### MetalANGLE Setup (OpenGL ES → Metal)
 
+MetalANGLE is a dormant third-party dependency. Use it for a prototype only if the project has approved a specific revision. Review its source, build phases and dependencies before building in an isolated environment without signing credentials. If you can't verify the source or build, use the native Metal path. Do not link an unverified release binary.
+
 ```swift
-// 1. Link MetalANGLE.framework — there is no Swift package or podspec.
-// GitHub: kakashidinho/metalangle. Download a prebuilt framework from its
-// Releases (last: gles3-0.0.8, July 2022) or build the MetalANGLE target
-// (MetalANGLE_mac for macOS, MetalANGLE_tvos for tvOS) in ios/xcode/OpenGLES.xcodeproj.
+// 1. Link MetalANGLE.framework built from that pinned source.
+// In ios/xcode/OpenGLES.xcodeproj use the MetalANGLE target for iOS,
+// MetalANGLE_mac for macOS or MetalANGLE_tvos for tvOS.
 
 // 2. Replace EAGLContext with MGLContext
 import MetalANGLE
@@ -84,7 +85,7 @@ glClear(GLbitfield(GL_COLOR_BUFFER_BIT))
 // ... your existing GL rendering code
 ```
 
-MetalANGLE is dormant: its README has said "not in active development" since 2023, and the last push was June 2024. Most of its Metal backend was merged into Google's ANGLE; per the README, the MGLKit wrapper (the EAGL/GLKit look-alike) was not.
+The MetalANGLE README has said "not in active development" since 2023, and the last push was June 2024. Most of its Metal backend was merged into Google's ANGLE; per the README, the MGLKit wrapper (the EAGL/GLKit look-alike) was not.
 
 ### Tradeoffs Table
 

@@ -43,7 +43,7 @@ Signs you're making this harder than it needs to be:
 
 ## Mandatory First Steps
 
-Before configuring or debugging any code signing issue:
+Start with inspection. Keep decoded profiles and credentials private. Changes to keychains, profiles, signing identities or the developer account require approval for the specific machine and team.
 
 ### 1. List Available Signing Identities
 
@@ -177,7 +177,7 @@ Certificates expire after 1 year (5 years for Developer ID). When a cert expires
 
 1. **Don't revoke the expired cert** — it already can't sign anything, so revoking it fixes nothing. Apps already on the App Store aren't affected by the expiry
 
-If you use fastlane match, do this instead of steps 2–6: run `MATCH_RENEW_EXPIRED_CERTS=true MATCH_FORCE=true fastlane match [type]` on your machine, not in CI (CI runs read-only). `renew_expired_certs` replaces the expired cert in match storage without revoking anything on the portal, and `force` regenerates the profiles with it. Then run `MATCH_FORCE=true fastlane match [type]` for every other profile type on the same cert (`appstore` and `adhoc` share the distribution cert), or those profiles keep the expired one. Developer ID renewal needs the Account Holder's Apple ID login, not an API key. Don't `match nuke` to renew: by default it revokes every certificate of that type and deletes their profiles, and fastlane warns that Ad Hoc and Enterprise builds stop working after a nuke.
+If you use fastlane match, do this instead of steps 2–6: run `MATCH_RENEW_EXPIRED_CERTS=true MATCH_FORCE=true fastlane match [type]` on your machine, not in CI (CI runs read-only). `renew_expired_certs` replaces the expired cert in match storage without revoking anything on the portal, and `force` regenerates the profiles with it. Then run `MATCH_FORCE=true fastlane match [type]` for every other profile type on the same cert (`appstore` and `adhoc` share the distribution cert), or those profiles keep the expired one. Developer ID renewal needs the Account Holder's Apple ID login, not an API key. Avoid team-wide resets. Revoking every certificate of a type also invalidates profiles and can disable deployed Ad Hoc and Enterprise apps.
 
 Without match:
 
@@ -269,16 +269,12 @@ com.example.app.NotificationService → NotificationService/NotificationService.
 
 ### Without fastlane (raw scripts)
 
-See `axiom-security (skills/code-signing-ref.md)` for complete CI keychain scripts. The critical steps:
+See `axiom-security (skills/code-signing-ref.md)` for a GitHub-hosted macOS example. Keep signing on an isolated, disposable runner. Never expose signing secrets to untrusted builds.
 
-1. **Create** temporary keychain
-2. **Add to search list** (include login.keychain-db: `list-keychains -s` replaces the whole list, and dropping the login keychain hides its credentials). `default-keychain -s` isn't needed: it only changes where new items are saved, and points them at a keychain you're about to delete
-3. **Unlock** keychain
-4. **Import** .p12 certificate
-5. **Set partition list** (prevents errSecInternalComponent)
-6. **Install** provisioning profile to `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` (Xcode also still loads the pre-Xcode 16 location, `~/Library/MobileDevice/Provisioning Profiles/`)
-7. **Build/archive** with explicit signing settings
-8. **Cleanup** — delete temporary keychain (always, even on failure)
+1. Create a unique temporary keychain. Preserve every existing search path before adding it. Leave the default keychain unchanged.
+2. Unlock and import only the approved identity. Limit partition-list changes to the job's keychain.
+3. Install the matching profile without overwriting another file, then archive.
+4. Restore the full search list and remove only job-created credentials, profiles and temporary files on every exit.
 
 ### With fastlane match
 
@@ -319,10 +315,7 @@ Xcode Cloud handles signing automatically:
 
 ### Anti-Pattern 1: Sharing .p12 via Chat
 
-**Wrong**:
-```
-Slack: "Hey, here's the distribution cert 📎 cert.p12, password is Company123"
-```
+**Wrong**: Sending a distribution identity and its passphrase in a chat message.
 
 **Right**: Use fastlane match (encrypted git repo), or Xcode's automatic signing with each person signed in to the team with their own Apple Account; Xcode shares cloud-managed certificates across the team.
 
@@ -330,23 +323,13 @@ Slack: "Hey, here's the distribution cert 📎 cert.p12, password is Company123"
 
 ### Anti-Pattern 2: Committing Secrets to Git
 
-**Wrong**:
-```
-git add certificates/distribution.p12
-git add profiles/AppStore.mobileprovision
-git commit -m "Add signing files"
-```
+**Wrong**: Checking signing credentials and provisioning profiles into the application repository.
 
-**Right**: Use CI secrets management:
-```bash
-# GitHub Actions
-echo "$P12_BASE64" | base64 --decode > certificate.p12   # From secrets
-echo "$PROFILE_BASE64" | base64 --decode > profile.mobileprovision
-```
+**Right**: Inject credentials from a protected CI secret store and decode them only into private job storage. See the wrapper in `code-signing-ref.md`.
 
 **Why it matters**: The .p12 contains the private key, which lets anyone who has it and the password sign apps as your team. Even in private repos, git history is permanent. Once committed, the credential is in every clone forever.
 
-**If already committed**: Scrub history with `git filter-repo --path path/to/cert.p12 --invert-paths`, then rotate the compromised certificate (revoke in portal, create new, update CI secrets). Every existing clone still has the old cert — treat it as compromised.
+**If already committed**: Treat the identity as compromised. Notify the signing owner securely and coordinate targeted revocation, replacement and CI updates. A history rewrite needs separate approval and cannot remove the key from existing clones.
 
 ### Anti-Pattern 3: "Fix" Signing by Disabling It
 

@@ -86,7 +86,7 @@ digraph mv {
 
 | Failure | Symptom | Fix |
 |---------|---------|-----|
-| Domain not verified | curl test from MIG p.11 fails | Re-place `apple-developer-merchantid-domain-association.txt` under `.well-known/` on the registered FQDN; remove redirects/proxies; re-verify in Apple Developer portal. Verification also lapses when the domain's SSL certificate expires unrenewed |
+| Domain not verified | curl test from MIG p.11 fails | Check the registered host's `/.well-known/apple-developer-merchantid-domain-association.txt`, redirects and TLS expiry. Have the authorized domain owner approve any deployment or routing change and re-verify in the portal. |
 | Wrong cert type used for validation | curl returns "merchant identity mismatch" | You must use the **Merchant Identity Certificate** (RSA 2048), not the Payment Processing Certificate. Two different certs. See `apple-pay-web.md` § "Pre-Flight". |
 | Cert expired | curl returns TLS error | Both certs expire every 25 months (Payment Processing and Merchant Identity). Renew + redeploy. |
 | Validation request from browser | merchant cert is visible in DevTools / network tab | Move the `paymentSession` POST to your server. The browser must never call this endpoint. |
@@ -101,8 +101,8 @@ Customer authenticates, the encrypted token arrives at your server, but PSP auth
 | Failure | Where | Fix |
 |---------|-------|-----|
 | Wrong CSR uploaded for Payment Processing Cert | When you generated the cert | If your PSP decrypts, **PSP provides the CSR** — you can't generate it yourself. Restart cert flow with PSP-supplied CSR. |
-| Cert not activated after creation | Cert renewal cutover | Click **Activate** in Apple Developer portal at agreed time with PSP. The "create-but-don't-activate" workflow is two stages; many teams skip stage 2. |
-| Production key vs sandbox key mismatch | When you ship | Sandbox transactions decline by design. Production needs production keys + activated certs. Test in production with real cards before launch. |
+| Cert not activated after creation | Cert renewal cutover | Confirm the staged certificate and cutover window with the PSP. Leave irreversible activation to the authorized account owner. |
+| Production key vs sandbox key mismatch | When you ship | Sandbox transactions decline by design. Production needs production keys + activated certs. Use an explicitly approved test plan for any live transaction. |
 | Multi-PSP setup with one merchant ID | When self-decrypting fails | Only valid if you self-decrypt. If your PSP decrypts, one merchant ID per PSP. |
 | Self-decrypted card data sent to wrong PSP API | Routing | Verify which PSP endpoint accepts the decrypted shape; some PSPs require encrypted blob even when you've decrypted. |
 | `applicationData` doesn't match request hash | Token validation | Token's `header.applicationData` is SHA-256 of `request.applicationData`. If they don't match, the token's been tampered with — investigate before processing. |
@@ -114,7 +114,7 @@ Most "it worked, then everything broke" payment failures trace to one of these. 
 | Artifact | Lifetime | Renewal gotcha |
 |----------|----------|----------------|
 | Merchant ID | Never expires | Reusable across apps; one per PSP if the PSP decrypts |
-| Payment Processing Certificate | Expires every 25 months | Two-stage **create-then-Activate**. Apple allows only 2 at a time — revoke the old non-activated one if "Create" is greyed. Coordinate the Activate cutover with your PSP or all live transactions fail. If your PSP decrypts, the **PSP supplies the CSR** — you can't generate it. |
+| Payment Processing Certificate | Expires every 25 months | Two-stage **create-then-Activate**. If Create is disabled, have the account owner verify the certificate inventory and dependencies. Never revoke a certificate just to free a slot. Activation is irreversible and requires the owner's approval and coordination with the PSP. If the PSP decrypts, it supplies the CSR. |
 | Merchant Identity Certificate (web, and Mac/Catalyst merchant validation) | Expires every 25 months | Used for merchant validation (`onvalidatemerchant` on the web, `didRequestMerchantSessionUpdate` on Mac/Catalyst) only — never for decryption. Renew + redeploy to your server. |
 | Domain verification (web only) | Expires with the domain's SSL certificate | Renew the SSL certificate before it lapses and Apple detects it; otherwise redo verification. |
 
@@ -179,7 +179,7 @@ Pass added successfully; subsequent updates pushed via APNs don't reach the devi
 | Failure | Diagnosis | Fix |
 |---------|-----------|-----|
 | `webServiceURL` malformed | Wallet ignores | Must be HTTPS; must respond to specific endpoints (5 of them — see `wallet-passes-ref.md`) |
-| `authenticationToken` shorter than 16 chars | Registration silently rejected | Generate ≥16 chars (32+ recommended); rotate per pass |
+| `authenticationToken` shorter than 16 chars | Registration silently rejected | Issue a new pass with a new serial number and a unique random token (32+ chars recommended). Keep it stable across updates. |
 | APNs misconfigured | Push reaches Apple but device never receives | The APNs cert is the **same Pass Type ID Cert**. Don't create a separate APNs cert. Use the pass type ID as the **topic**. |
 | Device not registered | Your server logs show no incoming registration call | Wallet registers when the pass is added; if missing, the user's device is in a state where it can't reach your server (firewall, captive portal, etc.) |
 | Wrong push topic | Push delivered but Wallet ignores | Topic = pass type identifier (e.g. `pass.com.example.event`) |

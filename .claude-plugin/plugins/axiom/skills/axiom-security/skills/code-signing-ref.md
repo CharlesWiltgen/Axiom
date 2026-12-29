@@ -3,6 +3,8 @@
 
 Comprehensive CLI and API reference for iOS/macOS code signing: certificate management, provisioning profile inspection, entitlement extraction, Keychain operations, codesign verification, fastlane match, and Xcode build settings.
 
+Begin with inspection. Keep identities, device lists and decoded profiles private. Imports, profile installation, keychain changes and certificate issuance require approval for the specific team and machine. Perform interactive operations in a fresh private directory outside the checkout. Enter passphrases at local prompts.
+
 ## Quick Reference
 
 ```bash
@@ -32,7 +34,8 @@ codesign -d --entitlements - MyApp.app             # Extract entitlements from b
 
 ```bash
 # Generate Certificate Signing Request
-openssl req -new -newkey rsa:2048 -nodes \
+umask 077
+openssl req -new -newkey rsa:2048 \
   -keyout CertificateSigningRequest.key \
   -out CertificateSigningRequest.certSigningRequest \
   -subj "/emailAddress=dev@example.com/CN=Developer Name/C=US"
@@ -67,11 +70,12 @@ security find-certificate -c "Apple Distribution" -p login.keychain-db | openssl
 ### Certificate Installation
 
 ```bash
-# Import .p12 into Keychain (-P passes the .p12 password; leave it out to be prompted)
-security import certificate.p12 -k ~/Library/Keychains/login.keychain-db -P "$P12_PASSWORD" -T /usr/bin/codesign
+# Choose the approved keychain's absolute path and verify the certificate first.
+# Import the .p12 with a local password prompt. Allow only codesign.
+security import certificate.p12 -k "${KEYCHAIN:?select the target keychain}" -T /usr/bin/codesign
 
-# Import .cer into Keychain
-security import certificate.cer -k ~/Library/Keychains/login.keychain-db
+# Alternatively, import only the public certificate (no private key).
+security import certificate.cer -k "${KEYCHAIN:?select the target keychain}"
 
 # For CI: import into temporary keychain (see CI section below)
 ```
@@ -149,14 +153,14 @@ security cms -D -i embedded.mobileprovision | grep -A1 "TeamIdentifier"
 ls ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/
 
 # Decode a specific installed profile
-security cms -D -i ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/<UUID>.mobileprovision
+security cms -D -i "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${UUID:?select profile}.mobileprovision"
 
 # Find profiles embedded in built apps, newest first
 # (macOS apps use Contents/embedded.provisionprofile)
 find ~/Library/Developer/Xcode/DerivedData -name "embedded.mobileprovision" -print0 2>/dev/null | xargs -0 ls -t | head -5
 
-# Install a profile manually (copy to managed directory)
-cp MyProfile.mobileprovision ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/
+# For manual signing, confirm team, bundle ID and expiry before installing.
+# Use Xcode to install the approved profile. Avoid overwriting managed files.
 ```
 
 ---
@@ -240,46 +244,15 @@ security find-certificate -c "Apple Distribution" -p login.keychain-db
 # Find certificate by SHA-1 hash (the hash line comes before the certificate's attributes)
 security find-certificate -Z -a login.keychain-db | grep -A20 "ABC123"
 
-# --- Import/Export ---
-
-# Import .p12 (with password, allow codesign access)
-security import certificate.p12 -k login.keychain-db -P "$PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
-
-# Import .cer
-security import certificate.cer -k login.keychain-db
-
-# Export every identity in the keychain (certificates + private keys) to .p12
-security export -t identities -f pkcs12 -k login.keychain-db -P "$PASSWORD" -o exported.p12
-
-# --- Provisioning Profile Decode ---
+# See Certificate Installation above for targeted imports.
+# For an approved export, select only the required identity in Keychain Access.
 
 # Decode provisioning profile (CMS/PKCS7 signed plist)
 security cms -D -i embedded.mobileprovision
 
-# --- Keychain Management ---
-
-# Create temporary keychain (for CI)
-security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-
-# Show the default keychain (where new items go). Signing doesn't need it changed:
-# codesign finds identities through the search list below
+# Inspect the default keychain and complete search list without changing them
 security default-keychain
-
-# Add to search list (required for codesign to find certs). -s replaces the whole list
-security list-keychains -d user -s build.keychain login.keychain-db
-
-# Unlock keychain (required in CI before signing)
-security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-
-# Set keychain lock timeout; make it longer than the build
-security set-keychain-settings -lut 21600 build.keychain
-# -l: lock on sleep, -u: lock after the timeout, -t: timeout in seconds (no -t means no timeout)
-
-# Allow codesign to access keys without UI prompt (critical for CI)
-security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain
-
-# Delete keychain (CI cleanup)
-security delete-keychain build.keychain
+security list-keychains -d user
 ```
 
 ### `codesign` Commands
@@ -350,8 +323,9 @@ openssl x509 -in certificate.cer -inform DER -pubkey -noout
 # Extract certificate from .p12
 openssl pkcs12 -in certificate.p12 -nokeys -clcerts -out cert.pem
 
-# Extract private key from .p12
-openssl pkcs12 -in certificate.p12 -nocerts -nodes -out key.pem
+# Only for an approved export. Set a strong encryption passphrase at the prompt.
+umask 077
+openssl pkcs12 -in certificate.p12 -nocerts -out key.pem
 
 # Create .p12 from cert + key
 openssl pkcs12 -export -in cert.pem -inkey key.pem -out certificate.p12
@@ -442,14 +416,12 @@ Export method values: `app-store-connect`, `release-testing` (Ad Hoc), `debuggin
 ### Setup
 
 ```bash
-# Initialize match (interactive — choose storage type)
+# Initial provisioning by an authorized team administrator only
 fastlane match init
 # Options: git, google_cloud, s3, gitlab_secure_files
 
-# Generate certificates + profiles for all types
+# Select only the profile type the team needs, e.g. development.
 fastlane match development
-fastlane match appstore
-fastlane match adhoc
 ```
 
 ### Matchfile
@@ -474,30 +446,18 @@ team_id("YOURTEAMID")
 ### Usage
 
 ```bash
-# Generate or fetch development certs + profiles
-fastlane match development
-
-# Generate or fetch App Store certs + profiles
-fastlane match appstore
-
-# CI: read-only mode (never create, only fetch)
+# Use the required type. --readonly fetches and installs locally without issuing credentials.
+fastlane match development --readonly
 fastlane match appstore --readonly
-
-# Renew an expired cert (no portal revocation) and regenerate its profiles; run locally, not in CI
-MATCH_RENEW_EXPIRED_CERTS=true MATCH_FORCE=true fastlane match appstore
-MATCH_FORCE=true fastlane match adhoc   # same distribution cert: regenerate its profiles too
-
-# Clean slate only: revokes every cert of the type, deletes their profiles,
-# and stops Ad Hoc / Enterprise builds working (fastlane docs)
-fastlane match nuke distribution  # Also: nuke development, nuke enterprise
-fastlane match appstore           # Generate fresh
 ```
+
+For renewal, have the team administrator follow the targeted Certificate Renewal Workflow in `code-signing.md`. A team-wide reset revokes certificates and removes profiles used by other builds. It can disable deployed Ad Hoc and Enterprise apps.
 
 ### Environment Variables for CI
 
 ```bash
 MATCH_GIT_URL="https://github.com/your-org/certificates.git"
-MATCH_PASSWORD="encryption_password"       # Encrypts the repo
+: "${MATCH_PASSWORD:?inject from protected CI secrets}"
 MATCH_READONLY="true"                      # CI should never create certs
 FASTLANE_USER="dev@example.com"
 FASTLANE_TEAM_ID="YOURTEAMID"
@@ -522,7 +482,7 @@ lane :release do
     export_method: "app-store-connect"
   )
 
-  upload_to_app_store(skip_metadata: true, skip_screenshots: true)
+  # Publish separately after release approval.
 end
 ```
 
@@ -532,85 +492,84 @@ end
 
 ### Complete CI Keychain Setup Script
 
+This wrapper is for a **disposable GitHub-hosted macOS runner** in a protected release job. Never run it on a shared Mac or an untrusted change. The `security` CLI takes passwords as process arguments, so disable tracing and isolate the job from other users and processes. Use managed signing if you can't guarantee isolation.
+
+Save as `ci/sign.sh` in the trusted release branch. Use one reviewed identity and its matching profile. The wrapper installs them for the supplied build command only.
+
 ```bash
 #!/bin/bash
+set +x
 set -euo pipefail
+umask 077
+[[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == macOS && $# -gt 0 ]] || exit 1
+: "${P12_BASE64:?}" "${P12_PASSWORD:?}" "${KEYCHAIN_PASSWORD:?}" "${PROVISION_PROFILE_BASE64:?}"
 
-KEYCHAIN_NAME="ci-build.keychain-db"
-KEYCHAIN_PASSWORD="ci-temporary-password"
+work=$(mktemp -d "${RUNNER_TEMP:?}/sign.XXXXXX")
+keychain="$work/signing.keychain-db"
+profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+profile="$profiles/${work##*/}.mobileprovision"
 
-# 1. Create temporary keychain
-security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
+# Preserve the whole search list, including paths with spaces. Reject unfamiliar output.
+original=$(security list-keychains -d user)
+paths=()
+pattern='^[[:space:]]*"([^"]+)"[[:space:]]*$'
+while IFS= read -r line; do
+  [[ $line =~ $pattern ]] || exit 1
+  paths+=("${BASH_REMATCH[1]}")
+done <<< "$original"
 
-# 2. Add to search list (MUST include login.keychain-db or it disappears)
-security list-keychains -d user -s "$KEYCHAIN_NAME" login.keychain-db
+created=no
+installed=no
+cleanup() {
+  local status=$?
+  if [[ $installed == yes ]]; then
+    rm -f "$profile" || status=1
+  fi
+  if [[ $created == yes ]]; then
+    security list-keychains -d user -s "${paths[@]}" || status=1
+    security delete-keychain "$keychain" || status=1
+  fi
+  rm -f "$work/signing.p12" "$work/profile" || status=1
+  exit "$status"
+}
+trap cleanup EXIT
 
-# 3. Unlock keychain
-security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
+printf '%s' "$P12_BASE64" | base64 --decode > "$work/signing.p12"
+printf '%s' "$PROVISION_PROFILE_BASE64" | base64 --decode > "$work/profile"
+unset P12_BASE64 PROVISION_PROFILE_BASE64
+security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+created=yes
+security list-keychains -d user -s "$keychain" "${paths[@]}"
+security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+security set-keychain-settings -lut 21600 "$keychain"
+security import "$work/signing.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$keychain" >/dev/null
+unset KEYCHAIN_PASSWORD P12_PASSWORD
+rm -f "$work/signing.p12"
 
-# 4. Keep keychain from locking during build (6 hours)
-security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
-
-# 5. Import signing certificate
-security import "$P12_PATH" -k "$KEYCHAIN_NAME" -P "$P12_PASSWORD" \
-  -T /usr/bin/codesign -T /usr/bin/security
-
-# 6. Allow codesign access without UI prompt (CRITICAL)
-# Without this, CI gets errSecInternalComponent
-security set-key-partition-list -S apple-tool:,apple: -s \
-  -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
-
-echo "Keychain ready for code signing"
+mkdir -p "$profiles"
+# Fail if the destination exists. Both paths must be on the same volume.
+ln "$work/profile" "$profile"
+installed=yes
+"$@"
 ```
 
 ### CI Keychain Cleanup Script
 
-```bash
-#!/bin/bash
-# Run in CI post-build (always, even on failure)
-
-KEYCHAIN_NAME="ci-build.keychain-db"
-
-# Delete temporary keychain
-security delete-keychain "$KEYCHAIN_NAME" 2>/dev/null || true
-
-# Restore default keychain search list
-security list-keychains -d user -s login.keychain-db
-```
+The wrapper's exit trap restores all original search paths and removes only the job's files and keychain on success or failure. Runner destruction covers forced termination. Don't use a separate cleanup step that guesses a keychain name.
 
 ### GitHub Actions Example
 
+Run only on a reviewed release ref, after checkout. Keep the signing secrets scoped to this step.
+
 ```yaml
-- name: Install signing certificate
+- name: Archive with temporary signing credentials
   env:
     P12_BASE64: ${{ secrets.P12_BASE64 }}
     P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
     KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
     PROVISION_PROFILE_BASE64: ${{ secrets.PROVISION_PROFILE_BASE64 }}
-  run: |
-    # Decode certificate
-    echo "$P12_BASE64" | base64 --decode > certificate.p12
-
-    # Decode provisioning profile
-    echo "$PROVISION_PROFILE_BASE64" | base64 --decode > profile.mobileprovision
-
-    # Create and configure keychain
-    security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-    security list-keychains -d user -s build.keychain login.keychain-db
-    security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-    security set-keychain-settings -lut 21600 build.keychain
-    security import certificate.p12 -k build.keychain -P "$P12_PASSWORD" \
-      -T /usr/bin/codesign -T /usr/bin/security
-    security set-key-partition-list -S apple-tool:,apple: -s \
-      -k "$KEYCHAIN_PASSWORD" build.keychain
-
-    # Install provisioning profile
-    mkdir -p ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles
-    cp profile.mobileprovision ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/
-
-- name: Cleanup keychain
-  if: always()
-  run: security delete-keychain build.keychain 2>/dev/null || true
+  run: /bin/bash ci/sign.sh xcodebuild -scheme MyApp -destination 'generic/platform=iOS' archive
 ```
 
 ### Xcode Cloud
@@ -647,15 +606,19 @@ Xcode Cloud manages signing automatically:
 
 ### .p12 Certificate Usage
 
+For a user-approved sandbox test, use curl with HTTP/2 and PKCS#12 support. Have the operator enter the certificate password at the terminal prompt. Supply the sandbox device token as hex through a secret manager. Keep tracing and verbose output off. Use a non-sensitive payload.
+
 ```bash
-# Send push with certificate authentication
-curl -v \
-  --cert-type P12 --cert apns-cert.p12:password \
+set +x
+[[ ${APNS_DEVICE_TOKEN:-} =~ ^[0-9A-Fa-f]+$ ]] || exit 1
+curl --disable --silent --show-error --fail --http2 \
+  --cert-type P12 --cert apns-cert.p12 \
   --header "apns-topic: com.example.app" \
   --header "apns-push-type: alert" \
   --data '{"aps":{"alert":"Hello"}}' \
-  --http2 https://api.sandbox.push.apple.com/3/device/$TOKEN
-# Production: https://api.push.apple.com/3/device/$TOKEN
+  --config - <<EOF
+url = "https://api.sandbox.push.apple.com/3/device/$APNS_DEVICE_TOKEN"
+EOF
 ```
 
 ---

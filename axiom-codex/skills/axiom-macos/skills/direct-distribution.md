@@ -131,13 +131,8 @@ This is the end-to-end workflow from signed code to delivered product. Complete 
 
 ### Phase 4: Notarize
 
-- [ ] Store credentials in Keychain (one-time setup):
-  ```bash
-  xcrun notarytool store-credentials "AC_PASSWORD" \
-    --apple-id you@example.com \
-    --team-id YOURTEAMID
-  ```
-- [ ] Submit and wait:
+- [ ] Confirm the release team's existing Keychain profile. `AC_PASSWORD` below is an example profile name. If none is configured, see **notarytool Commands**.
+- [ ] Submission uploads the artifact to Apple. Confirm the team, file and authorization to submit before proceeding:
   ```bash
   xcrun notarytool submit MyApp.dmg \
     --keychain-profile "AC_PASSWORD" \
@@ -160,7 +155,7 @@ This is the end-to-end workflow from signed code to delivered product. Complete 
   xcrun stapler validate MyApp.dmg
   ```
 - [ ] Test on a clean Mac or VM (see Troubleshooting section)
-- [ ] Upload to your distribution server
+- [ ] Publish only after the release owner confirms the artifact, destination and release channel.
 
 ---
 
@@ -247,22 +242,9 @@ Even with entitlements, the user still sees a permission prompt at runtime.
 
 ### notarytool Commands
 
-Store credentials once, reference everywhere:
+For a new profile, the release owner can use `notarytool store-credentials` on the signing Mac. This writes a persistent Keychain entry. With an Apple ID and team ID, omit the password option and enter the app-specific password at the secure prompt. For an App Store Connect API key, follow the team's key handling procedure. Do not create or replace a profile during troubleshooting. Keep secrets out of chat, command arguments and logs.
 
-```bash
-# Store with app-specific password
-xcrun notarytool store-credentials "AC_PASSWORD" \
-  --apple-id you@example.com \
-  --team-id YOURTEAMID
-
-# Store with App Store Connect API key
-xcrun notarytool store-credentials "AC_APIKEY" \
-  --issuer ISSUER_UUID \
-  --key-id API_KEY_ID \
-  --key /path/to/AuthKey_XXXX.p8
-```
-
-Submit, check, and retrieve logs:
+The following examples assume an approved profile. For an existing submission, use its ID to check status and logs without uploading the artifact again.
 
 ```bash
 # Submit and wait (blocks until complete)
@@ -374,13 +356,7 @@ Sparkle is the standard auto-update framework for directly distributed macOS app
 1. Add Sparkle via SPM:
    - File > Add Package Dependencies > `https://github.com/sparkle-project/Sparkle`
 
-2. Generate EdDSA keys (once per project):
-   ```bash
-   # Tools location varies by install method
-   # SPM: ../artifacts/sparkle/Sparkle/bin/
-   ./bin/generate_keys
-   ```
-   Copy the public key to `Info.plist` as `SUPublicEDKey`. The private key is stored in your Keychain.
+2. For a released app, match `SUPublicEDKey` to the existing signing identity. If it's missing or different, stop and consult the release owner. For first-time setup only, the release owner can use `generate_keys` from the verified Sparkle distribution. It stores the private key in the login Keychain. Copy only the public key into `Info.plist` as `SUPublicEDKey`.
 
 3. Add `SUFeedURL` to `Info.plist`:
    ```xml
@@ -465,11 +441,8 @@ struct MyApp: App {
    ```bash
    ditto -c -k --sequesterRsrc --keepParent MyApp.app MyApp.zip
    ```
-3. Generate the appcast:
-   ```bash
-   ./bin/generate_appcast /path/to/updates_folder/
-   ```
-4. Upload the archive, any delta files, and `appcast.xml` to your server
+3. With release signing authorized, use the verified Sparkle distribution's `generate_appcast` on a staging copy of the updates folder. It needs Keychain access to sign the updates. Review the generated versions, URLs and signatures before publishing.
+4. Confirm the release owner's approval for the target channel and feed. Upload the archive and any delta files first. Verify their availability before publishing `appcast.xml` last.
 
 ### Key Info.plist Settings
 
@@ -506,23 +479,15 @@ Do NOT use `--deep` on Sparkle. Its XPC services have different signing requirem
 
 ### Gatekeeper Blocks
 
-Test on a fresh Mac or VM. To isolate Gatekeeper from other issues:
+Keep quarantine intact. Reproduce the problem with the actual distributed artifact on a clean test Mac or VM. On macOS 14 or later, check the downloaded disk image and the app inside it. Substitute their actual paths.
 
 ```bash
-# Download without quarantine attribute
-curl -O https://example.com/MyApp.dmg
-
-# Or remove quarantine from existing file
-xattr -d com.apple.quarantine MyApp.dmg
-```
-
-If the app still fails without quarantine, the problem is NOT Gatekeeper — it is a code signing or runtime issue.
-
-Use `syspolicy_check`:
-
-```bash
+xattr -p com.apple.quarantine MyApp.dmg
+codesign --verify --deep --strict --verbose=2 MyApp.app
 syspolicy_check distribution MyApp.app
 ```
+
+If quarantine is missing, repeat the download through Safari. Compare the signed app with the notary log and inspect any reported policy or signature failure before rebuilding.
 
 ### Dangling Load Command Paths
 
@@ -571,8 +536,8 @@ Search keywords: `gk`, `xprotect`, `syspolicy`, `amfi`, `cmd`
 
 Always test from a clean download, not from your build directory. The build directory does not have the quarantine attribute that triggers Gatekeeper.
 
-1. Upload to a web server or share via AirDrop
-2. Download on a test Mac
+1. Use the release team's approved staging or distribution URL
+2. Download through Safari on a test Mac
 3. Verify the quarantine attribute exists:
    ```bash
    xattr -l MyApp.dmg

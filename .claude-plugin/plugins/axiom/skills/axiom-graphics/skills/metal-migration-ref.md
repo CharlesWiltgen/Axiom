@@ -689,6 +689,8 @@ descriptor.usage = [.shaderRead, .shaderWrite]
 
 ## Part 6: Metal 4 ML and Neural Rendering
 
+Check the selected SDK and deployment target before using version-specific APIs. On iOS and macOS, guard Metal 4 with OS availability (26 or later) and `device.supportsFamily(.metal4)`. Keep the earlier renderer for unsupported GPUs. Check each newer feature separately, including the 27 additions below.
+
 Metal 4 (26 cycle) runs machine learning inside the render pipeline at three levels of control:
 
 | Level | API | Use for |

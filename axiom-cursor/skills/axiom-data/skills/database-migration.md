@@ -508,13 +508,13 @@ Behavior, measured against GRDB 7.8.0 and 7.11.1 from every point in the old his
 
 #### Dropping support for partially migrated databases
 
-To delete the replay branches entirely, throw when `appliedIDs` is non-empty and rebuild the database (pattern from GRDB PR #1818). This **erases user data** on every device that is mid-history, so use it only where the data can be re-fetched or re-synced.
+Keep the replay branches for user data. A partially migrated database can contain unsynced edits even if the app normally syncs to a server. If the merged migration cannot handle a starting version, propagate the error and keep the store for recovery.
 
 ```swift
-struct MergedMigrationRequiresReset: Error {}
+struct UnsupportedMigrationHistory: Error {}
 
 migrator.registerMigration("v3", merging: ["v1", "v2"]) { db, appliedIDs in
-    guard appliedIDs.isEmpty else { throw MergedMigrationRequiresReset() }
+    guard appliedIDs.isEmpty else { throw UnsupportedMigrationHistory() }
     try db.execute(sql: """
         CREATE TABLE tracks (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, duration REAL);
         CREATE TABLE plays (id INTEGER PRIMARY KEY, trackId TEXT NOT NULL REFERENCES tracks(id));
@@ -522,12 +522,7 @@ migrator.registerMigration("v3", merging: ["v1", "v2"]) { db, appliedIDs in
         """)
 }
 
-do {
-    try migrator.migrate(dbQueue)
-} catch is MergedMigrationRequiresReset {
-    try dbQueue.erase()
-    try migrator.migrate(dbQueue)
-}
+try migrator.migrate(dbQueue)
 ```
 
 The throw rolls the migration back, and a database that already ran `v3` never reaches the closure.

@@ -81,7 +81,7 @@ Every pass must include these top-level keys:
 
 ## Cert + Signing Workflow (the long-lived pain point)
 
-This is where most integrations break. The mechanics are unchanged since 2012, but every step has a documented gotcha.
+These are steps for an authorized signing operator. Confirm the account and pass type before creating or exporting credentials. Keep private keys and passphrases out of source control, logs, chat and the pass bundle.
 
 ### Step 1 — Create the Pass Type ID
 
@@ -144,13 +144,13 @@ PKCS #7 detached signature of `manifest.json`:
 
 Output goes to a binary file named `signature` at the bundle root.
 
-OpenSSL one-liner (after splitting your pass-type cert's `.p12`):
+For manual signing, run from a fresh bundle directory. Set `SIGNING_DIR` to an access-controlled absolute directory outside the bundle containing the certificates and encrypted private key. Enter the passphrase at the local prompt.
 
 ```bash
 openssl smime -binary -sign \
-    -certfile WWDR.pem \
-    -signer pass_cert.pem \
-    -inkey pass_key.pem \
+    -certfile "${SIGNING_DIR:?set the signing directory}/WWDR.pem" \
+    -signer "$SIGNING_DIR/pass_cert.pem" \
+    -inkey "$SIGNING_DIR/pass_key.pem" \
     -in manifest.json \
     -out signature \
     -outform DER
@@ -165,8 +165,10 @@ openssl smime -binary -sign \
 ### Step 7 — Zip and Rename
 
 ```bash
-cd path/to/pass-bundle
-zip -r ../my.pkpass . -x "*.DS_Store"
+# Set BUNDLE_DIR to the absolute path of the signed pass directory.
+# Check the contents against the manifest first. Stop if any symlink is present.
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/wallet-pass.XXXXXX") || exit 1
+(cd "${BUNDLE_DIR:?set the signed bundle directory}" && zip -r "$OUT/my.pkpass" . -x "*.DS_Store")
 ```
 
 Note the `-x "*.DS_Store"` exclusion — Apple says not to include metadata files such as `.DS_Store` in the manifest or the distributable pass. macOS creates them automatically, in subfolders too: the bare pattern `-x ".DS_Store"` drops only the top-level one and leaves `en.lproj/.DS_Store` in the zip. Leave them out of the manifest as well.
@@ -216,12 +218,15 @@ The web service lets you push pass changes (gate change, time change, balance ch
 
 ### Required `pass.json` keys for updates
 
-```json
-{
-  "webServiceURL": "https://api.example.com/wallet/v1",
-  "authenticationToken": "shared-secret-per-pass-instance"
-}
+On the server, assign a unique serial number and random token when issuing each pass. Load the stored `issuedPass` for that pass type and serial number. Merge these fields into the pass before serializing and signing it.
+
+```javascript
+pass.serialNumber = issuedPass.serialNumber
+pass.webServiceURL = "https://api.example.com/wallet"
+pass.authenticationToken = issuedPass.authenticationToken
 ```
+
+Keep the token out of logs. Validate it against the requested pass, and test that a different pass's token is rejected.
 
 `authenticationToken` is per-pass and per-user, and an updated pass **cannot change it** (Apple: you can update anything in a pass except the authentication token and serial number) — to change a token, issue a new pass with a new serial number. Apple specifies **at least 16 characters** — a long random token (32+ chars from a CSPRNG) is the safe default.
 
